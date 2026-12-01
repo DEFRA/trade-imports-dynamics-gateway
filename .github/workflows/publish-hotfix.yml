@@ -3,11 +3,6 @@ name: Publish Hot Fix
 on:
   workflow_dispatch:
 
-permissions:
-  id-token: write
-  contents: write
-  pull-requests: write
-
 env:
   AWS_REGION: eu-west-2
   AWS_ACCOUNT_ID: "094954420758"
@@ -15,14 +10,18 @@ env:
 jobs:
   build:
     name: CDP-build-hotfix-workflow
+    permissions:
+      id-token: write
+      contents: write
+      pull-requests: write
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: 'corretto'
           java-version-file: '.java-version'
@@ -39,5 +38,9 @@ jobs:
     name: SonarCloud Scan
     needs: build
     if: github.actor != 'dependabot[bot]'
+    permissions:
+      id-token: write
+      contents: write
+      pull-requests: write
     uses: ./.github/workflows/sonarcloud.yml
     secrets: inherit

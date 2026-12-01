@@ -9,11 +9,6 @@ concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
 
-permissions:
-  id-token: write
-  contents: write
-  pull-requests: write
-
 env:
   AWS_REGION: eu-west-2
   AWS_ACCOUNT_ID: "094954420758"
@@ -21,6 +16,10 @@ env:
 jobs:
   sonarcloud:
     name: SonarCloud Scan
+    permissions:
+      id-token: write
+      contents: write
+      pull-requests: write
     uses: ./.github/workflows/sonarcloud.yml
     secrets: inherit
 
@@ -29,10 +28,14 @@ jobs:
     needs: sonarcloud
     if: github.run_number != 1
     name: CDP-build-workflow
+    permissions:
+      id-token: write
+      contents: write
+      pull-requests: write
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build and Publish
         uses: DEFRA/cdp-build-action/build@main
@@ -43,6 +46,10 @@ jobs:
   # Runs after it, never gates it, and never touches ECR.
   publish-arm64:
     needs: build
+    permissions:
+      id-token: write
+      contents: write
+      pull-requests: write
     uses: DEFRA/trade-imports-workspace/.github/workflows/publish-multiarch.yml@main
     with:
       image-name: trade-imports-dynamics-gateway
