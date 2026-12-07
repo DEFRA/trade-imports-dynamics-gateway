@@ -3,7 +3,17 @@ package uk.gov.defra.cdp.dynamicsgateway.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import io.awspring.cloud.sqs.listener.SqsHeaders;
+import java.util.List;
+import java.util.Map;
+import org.springframework.messaging.Message;
+import org.springframework.messaging.support.MessageBuilder;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
@@ -88,6 +98,42 @@ class NotificationErrorHandlerTest {
         assertThatThrownBy(() -> handler.handle(msg, wrapped))
             .isInstanceOf(SqsRetryableException.class);
         assertThat(errorCount("retry")).isEqualTo(1.0);
+    }
+
+    @Test
+    void handle_shouldLogOneWarnLineWithTheBareReferenceAndTheCause_whenRetrying() {
+        SqsRetryableException retryable = new SqsRetryableException("transient", new RuntimeException("timeout"));
+        Message<Object> msg = groupedMessage();
+
+        List<ILoggingEvent> lines = loggedBy(NotificationErrorHandler.class,
+            () -> assertThatThrownBy(() -> handler.handle(msg, retryable)).isInstanceOf(SqsRetryableException.class));
+
+        ILoggingEvent line = assertOneLine(lines, Level.WARN, "Retryable error, message left for retry");
+        assertThat(keyValues(line)).isEqualTo(Map.of(
+            "event.reference", "GBN-AG-26-001",
+            "tenant.message", "sqsMessageId " + msg.getHeaders().getId()));
+        assertThat(line.getThrowableProxy().getClassName()).isEqualTo(SqsRetryableException.class.getName());
+    }
+
+    @Test
+    void handle_shouldLogOneErrorLineWithTheBareReferenceAndTheCause_whenDiscarding() {
+        SqsNonRetryableException nonRetryable = new SqsNonRetryableException("permanent", new RuntimeException("x"));
+        Message<Object> msg = groupedMessage();
+
+        List<ILoggingEvent> lines = loggedBy(NotificationErrorHandler.class, () -> handler.handle(msg, nonRetryable));
+
+        ILoggingEvent line = assertOneLine(lines, Level.ERROR, "Non-retryable error, message will be deleted");
+        assertThat(keyValues(line)).isEqualTo(Map.of(
+            "event.reference", "GBN-AG-26-001",
+            "tenant.message", "sqsMessageId " + msg.getHeaders().getId()));
+        assertThat(line.getThrowableProxy().getClassName()).isEqualTo(SqsNonRetryableException.class.getName());
+    }
+
+    private Message<Object> groupedMessage() {
+        return MessageBuilder.<Object>withPayload("test-body")
+            .setHeader(SqsHeaders.MessageSystemAttributes.SQS_MESSAGE_GROUP_ID_HEADER,
+                "Imports.Notification.GBN-AG.GBN-AG-26-001")
+            .build();
     }
 
     private GenericMessage<Object> message() {

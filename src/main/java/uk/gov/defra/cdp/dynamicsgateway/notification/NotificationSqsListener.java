@@ -1,5 +1,7 @@
 package uk.gov.defra.cdp.dynamicsgateway.notification;
 
+import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.withNotification;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -18,6 +20,7 @@ import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
 import uk.gov.defra.cdp.dynamicsgateway.events.QueueMessageSender;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsNonRetryableException;
+import uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput;
 import uk.gov.defra.cdp.dynamicsgateway.notification.outbox.OutboxEvent;
 
 /**
@@ -90,11 +93,14 @@ public class NotificationSqsListener {
             @Header(name = SqsHeaders.MessageSystemAttributes.SQS_APPROXIMATE_RECEIVE_COUNT,
                 required = false) String receiveCount) {
 
-        log.info("Received notification event from SQS: aggregateId={}, deduplicationId={}, receiveCount={}, bodyLength={}",
-            aggregateId, deduplicationId, receiveCount, body != null ? body.length() : 0);
+        withNotification(log.atInfo(), aggregateId,
+                "deduplicationId", deduplicationId,
+                "receiveCount", receiveCount,
+                "bodyLength", body != null ? body.length() : 0)
+            .log("Received notification event from SQS");
 
         if (aggregateId == null || aggregateId.isBlank()) {
-            throw new SqsNonRetryableException("Missing or blank MESSAGE_GROUP_ID: " + aggregateId);
+            throw new SqsNonRetryableException("Missing or blank MESSAGE_GROUP_ID");
         }
 
         if (body == null || body.isBlank()) {
@@ -105,12 +111,14 @@ public class NotificationSqsListener {
         try {
             parsedBody = objectMapper.readTree(body);
         } catch (JsonProcessingException e) {
-            throw new SqsNonRetryableException("Message body is not valid JSON", e);
+            throw new SqsNonRetryableException(
+                "Message body is not valid JSON", ExceptionWithoutInput.standingInFor(e));
         }
 
         String eventType = parsedBody.path("eventType").asText();
         if (!EXTERNAL_EVENT_TYPES.contains(eventType)) {
-            log.info("Dropping non-external event type={} aggregateId={}", eventType, aggregateId);
+            withNotification(log.atInfo(), aggregateId, "eventType", eventType)
+                .log("Dropping non-external event type");
             return;
         }
 
@@ -139,9 +147,12 @@ public class NotificationSqsListener {
         try {
             publish(stream, outboxEvent, aggregateId, asbMessageId);
         } catch (RuntimeException e) {
-            log.error("Failed to map/publish v{} PIMS payload; v0.1.0 already forwarded, "
-                + "message not retried for this failure: aggregateId={}, asbMessageId={}",
-                stream.schemaVersion(), aggregateId, asbMessageId, e);
+            withNotification(log.atError(), aggregateId,
+                    "schemaVersion", stream.schemaVersion(),
+                    "asbMessageId", asbMessageId)
+                .setCause(e)
+                .log("Failed to map or publish PIMS payload; v0.1.0 already forwarded, "
+                    + "message not retried for this failure");
         }
     }
 

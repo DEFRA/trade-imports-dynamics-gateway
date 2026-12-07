@@ -1,11 +1,16 @@
 package uk.gov.defra.cdp.dynamicsgateway.configuration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.asWrittenByEcsEncoder;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import java.net.ProxySelector;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -63,19 +68,35 @@ class ProxyConfigTest {
         "proxy-user:s3cret-password@proxy.example:3128",
         "http://proxy-user:s3cret@password@proxy.example:3128"
     })
-    void configureProxy_unusableUrlWithCredentials_logsRedactedUrlWithoutCredentialsOrThrowable(String proxyUrl) {
+    void configureProxy_unusableUrlWithCredentials_logsRedactedUrlWithNoPartOfTheUserInfoInTheLine(String proxyUrl) {
         ReflectionTestUtils.setField(proxyConfig, "httpProxy", proxyUrl);
 
         List<ILoggingEvent> events = logEventsWhileConfiguringProxy();
 
         assertThat(System.getProperty("http.proxyHost")).isNull();
-        assertThat(events).isNotEmpty().allSatisfy(event -> {
-            assertThat(event.getFormattedMessage())
-                .contains("***@")
+        assertThat(events).hasSize(1).allSatisfy(event -> {
+            assertThat(keyValues(event).get("tenant.message").toString()).contains("***@");
+            assertThat(asWrittenByEcsEncoder(event).toString())
                 .doesNotContain("proxy-user")
-                .doesNotContain("password");
-            assertThat(event.getThrowableProxy()).isNull();
+                .doesNotContain("password")
+                .doesNotContain("s3cret");
         });
+    }
+
+    @Test
+    void configureProxy_unparsableUrl_logsOneErrorLineWhoseCauseIsTheStandInForTheParseFailure() {
+        ReflectionTestUtils.setField(proxyConfig, "httpProxy", "http://proxy-user:s3cret-password@proxy example:3128");
+
+        List<ILoggingEvent> events = logEventsWhileConfiguringProxy();
+
+        ILoggingEvent line = assertOneLine(events, Level.ERROR, "Failed to parse HTTP_PROXY");
+        assertThat(keyValues(line))
+            .isEqualTo(Map.of("tenant.message", "proxy http://***@proxy example:3128"));
+        assertThat(line.getThrowableProxy().getClassName())
+            .isEqualTo("uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput");
+        assertThat(line.getThrowableProxy().getMessage())
+            .isEqualTo("Exception whose message can quote its input: java.lang.IllegalArgumentException");
+        assertThat(line.getThrowableProxy().getCause()).isNull();
     }
 
     @Test

@@ -13,6 +13,8 @@ import software.amazon.awssdk.services.sqs.model.Message;
 import software.amazon.awssdk.services.sqs.model.MessageSystemAttributeName;
 import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
 import uk.gov.defra.cdp.dynamicsgateway.configuration.NotificationSqsConfig;
+import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
+import uk.gov.defra.cdp.dynamicsgateway.logging.NamedValuesText;
 
 /**
  * List, replay-all and delete-all operations on the notification DLQ. A list is a best-effort
@@ -55,7 +57,7 @@ public class DlqService {
                 collected.addAll(batch);
             }
             List<DlqMessage> messages = collected.stream().map(this::toDlqMessage).toList();
-            log.info("Listed {} DLQ message(s)", messages.size());
+            LogFields.withTenantMessage(log.atInfo(), NamedValuesText.of("count", messages.size())).log("Listed DLQ messages");
             return new DlqListResponse(messages, approximateCount);
         } finally {
             release(collected);

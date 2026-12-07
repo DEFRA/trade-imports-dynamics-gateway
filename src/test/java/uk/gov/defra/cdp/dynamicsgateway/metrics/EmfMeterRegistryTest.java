@@ -3,6 +3,7 @@ package uk.gov.defra.cdp.dynamicsgateway.metrics;
 import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.EmfDocuments.dimensionSetsOf;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.EmfDocuments.namespaceOf;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.EmfDocuments.unitOf;
 
@@ -22,6 +23,7 @@ import io.micrometer.core.instrument.binder.BaseUnits;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
@@ -172,7 +174,8 @@ class EmfMeterRegistryTest {
     assertThat(emf.documentsFor("service.create.time")).hasSize(1);
     assertThat(lines).singleElement().satisfies(line -> {
       assertThat(line.getLevel()).isEqualTo(Level.WARN);
-      assertThat(line.getFormattedMessage()).isEqualTo("Could not publish meter bad.dimension");
+      assertThat(line.getFormattedMessage()).isEqualTo("Could not publish meter");
+      assertThat(keyValues(line)).isEqualTo(Map.of("tenant.message", "meter bad.dimension"));
       assertThat(line.getThrowableProxy()).isNotNull();
     });
   }

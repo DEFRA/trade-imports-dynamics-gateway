@@ -1,19 +1,35 @@
 package uk.gov.defra.cdp.dynamicsgateway.testsupport;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.slf4j.LoggerFactory;
 import org.slf4j.event.KeyValuePair;
+import uk.gov.defra.cdp.dynamicsgateway.logging.EcsEventEncoder;
 
 public final class CapturedLogs {
 
+  private static final ObjectMapper JSON = new ObjectMapper();
+
   private CapturedLogs() {}
 
-  public static List<ILoggingEvent> loggedBy(Class<?> loggerOwner, Runnable action) {
+  @FunctionalInterface
+  public interface ThrowingRunnable {
+    void run() throws Exception;
+  }
+
+  public static List<ILoggingEvent> loggedBy(Class<?> loggerOwner, ThrowingRunnable action) {
     Logger logger = (Logger) LoggerFactory.getLogger(loggerOwner);
     ListAppender<ILoggingEvent> appender =
         new ListAppender<>() {
@@ -27,10 +43,35 @@ public final class CapturedLogs {
     logger.addAppender(appender);
     try {
       action.run();
+    } catch (RuntimeException e) {
+      throw e;
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
     } finally {
       logger.detachAppender(appender);
     }
     return appender.list;
+  }
+
+  public static List<ILoggingEvent> loggedBy(
+      Class<?> loggerOwner, Level level, ThrowingRunnable action) {
+    Logger logger = (Logger) LoggerFactory.getLogger(loggerOwner);
+    Level configuredLevel = logger.getLevel();
+    logger.setLevel(level);
+    try {
+      return loggedBy(loggerOwner, action);
+    } finally {
+      logger.setLevel(configuredLevel);
+    }
+  }
+
+  public static ILoggingEvent assertOneLine(
+      List<ILoggingEvent> lines, Level level, String formattedMessage) {
+    assertThat(lines).hasSize(1);
+    ILoggingEvent line = lines.getFirst();
+    assertThat(line.getLevel()).isEqualTo(level);
+    assertThat(line.getFormattedMessage()).isEqualTo(formattedMessage);
+    return line;
   }
 
   public static Map<String, Object> keyValues(ILoggingEvent event) {
@@ -40,5 +81,19 @@ public final class CapturedLogs {
       pairs.forEach(pair -> keyValues.put(pair.key, pair.value));
     }
     return keyValues;
+  }
+
+  public static JsonNode asWrittenByEcsEncoder(ILoggingEvent event) {
+    EcsEventEncoder encoder = new EcsEventEncoder();
+    encoder.setContext((LoggerContext) LoggerFactory.getILoggerFactory());
+    encoder.setServiceName("trade-imports-dynamics-gateway");
+    encoder.start();
+    try {
+      return JSON.readTree(encoder.encode(event));
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    } finally {
+      encoder.stop();
+    }
   }
 }

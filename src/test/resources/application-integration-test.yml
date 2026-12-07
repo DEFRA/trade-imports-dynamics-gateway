@@ -26,6 +26,7 @@ cdp:
   service-version: 0.0.0-test
 
 logging:
+  config: classpath:logback-integration-test.xml
   level:
     root: INFO
     uk.gov.defra.cdp.dynamicsgateway: INFO

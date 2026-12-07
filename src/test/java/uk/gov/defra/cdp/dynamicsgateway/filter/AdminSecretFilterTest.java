@@ -1,104 +1,100 @@
 package uk.gov.defra.cdp.dynamicsgateway.filter;
 
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import org.junit.jupiter.api.BeforeEach;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 
-@ExtendWith(MockitoExtension.class)
 class AdminSecretFilterTest {
 
     private static final String HEADER_NAME = "Trade-Imports-Animals-Admin-Secret";
     private static final String SECRET = "s3cr3t";
 
-    @Mock private FilterChain chain;
-    @Mock private HttpServletRequest request;
-    @Mock private HttpServletResponse response;
-
-    private AdminSecretFilter filter;
-
-    @BeforeEach
-    void setUp() {
-        filter = new AdminSecretFilter(SECRET);
-    }
+    private final AdminSecretFilter filter = new AdminSecretFilter(SECRET);
 
     @Test
     void allowsGetList_withoutSecret() throws Exception {
-        // shouldNotFilter short-circuits on the non-mutating method, so the URI is never inspected.
-        when(request.getMethod()).thenReturn("GET");
-
-        filter.doFilter(request, response, chain);
-
-        verify(chain).doFilter(request, response);
-        verify(response, never()).setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        assertPassesThroughWithoutSecret("GET", "/dlq/notifications");
     }
 
     @Test
     void allowsNonDlqMutation_withoutSecret() throws Exception {
-        // Only /dlq/notifications is guarded — other mutating endpoints (e.g. /events) pass through.
-        when(request.getMethod()).thenReturn("POST");
-        when(request.getRequestURI()).thenReturn("/events");
+        assertPassesThroughWithoutSecret("POST", "/events");
+    }
+
+    private void assertPassesThroughWithoutSecret(String method, String path) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest(method, path);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
 
         filter.doFilter(request, response, chain);
 
-        verify(chain).doFilter(request, response);
-        verify(response, never()).setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        assertThat(chain.getRequest()).isSameAs(request);
+        assertThat(response.getStatus()).isEqualTo(200);
     }
 
     @Test
     void allowsReplay_whenSecretMatches() throws Exception {
-        when(request.getMethod()).thenReturn("POST");
-        when(request.getRequestURI()).thenReturn("/dlq/notifications/replay");
-        when(request.getHeader(HEADER_NAME)).thenReturn(SECRET);
+        MockHttpServletRequest request =
+            replayRequest();
+        request.addHeader(HEADER_NAME, SECRET);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
 
-        filter.doFilter(request, response, chain);
+        List<ILoggingEvent> lines =
+            loggedBy(AdminSecretFilter.class, () -> filter.doFilter(request, response, chain));
 
-        verify(chain).doFilter(request, response);
-        verify(response, never()).setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        assertThat(chain.getRequest()).isSameAs(request);
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(lines).isEmpty();
     }
 
     @Test
-    void rejectsReplay_whenHeaderMissing() throws Exception {
-        when(request.getMethod()).thenReturn("POST");
-        when(request.getRequestURI()).thenReturn("/dlq/notifications/replay");
-        when(request.getHeader(HEADER_NAME)).thenReturn(null);
-
-        filter.doFilter(request, response, chain);
-
-        verify(response).setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-        verify(chain, never()).doFilter(request, response);
+    void refusesReplay_whenTheHeaderIsAbsent() throws Exception {
+        assertRefusedWithReason(filter, replayRequest(), "admin-secret-header-absent");
     }
 
     @Test
-    void rejectsReplay_whenSecretMismatches() throws Exception {
-        when(request.getMethod()).thenReturn("POST");
-        when(request.getRequestURI()).thenReturn("/dlq/notifications/replay-all");
-        when(request.getHeader(HEADER_NAME)).thenReturn("wrong");
+    void refusesReplay_whenTheSecretDoesNotMatch() throws Exception {
+        MockHttpServletRequest request = replayRequest();
+        request.addHeader(HEADER_NAME, "wrong");
 
-        filter.doFilter(request, response, chain);
-
-        verify(response).setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-        verify(chain, never()).doFilter(request, response);
+        assertRefusedWithReason(filter, request, "admin-secret-mismatch");
     }
 
     @Test
-    void rejectsReplay_whenConfiguredSecretBlank_failClosed() throws Exception {
-        filter = new AdminSecretFilter("");
-        when(request.getMethod()).thenReturn("POST");
-        when(request.getRequestURI()).thenReturn("/dlq/notifications/replay");
-        when(request.getHeader(HEADER_NAME)).thenReturn("anything");
+    void refusesReplay_whenNoSecretIsConfigured() throws Exception {
+        MockHttpServletRequest request = replayRequest();
+        request.addHeader(HEADER_NAME, "anything");
 
-        filter.doFilter(request, response, chain);
+        assertRefusedWithReason(new AdminSecretFilter(""), request, "admin-secret-not-configured");
+    }
 
-        verify(response).setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-        verify(chain, never()).doFilter(request, response);
+    private static MockHttpServletRequest replayRequest() {
+        return new MockHttpServletRequest("POST", "/dlq/notifications/replay-all");
+    }
+
+    private static void assertRefusedWithReason(
+        AdminSecretFilter filter, MockHttpServletRequest request, String reason) throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        List<ILoggingEvent> lines =
+            loggedBy(AdminSecretFilter.class, () -> filter.doFilter(request, response, chain));
+
+        assertThat(chain.getRequest()).isNull();
+        assertThat(response.getStatus()).isEqualTo(401);
+        assertThat(response.getContentAsString()).isEmpty();
+        ILoggingEvent line = assertOneLine(lines, Level.WARN, "Refused privileged request");
+        assertThat(keyValues(line)).isEqualTo(Map.of("event.reason", reason));
     }
 }

@@ -16,12 +16,13 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import software.amazon.awssdk.services.sqs.model.SqsException;
+import uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput;
+import uk.gov.defra.cdp.dynamicsgateway.logging.TraceContext;
 
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    private static final String MDC_TRACE_ID = "trace.id";
     private static final String BAD_REQUEST_TITLE = "Bad Request";
     private static final String BAD_REQUEST_TYPE = "/problems/bad-request";
     private static final String UPSTREAM_ERROR_TITLE = "Upstream Service Error";
@@ -29,7 +30,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ProblemDetail> handleUnreadableBody(HttpMessageNotReadableException ex) {
-        log.warn("Rejected request — unreadable body: {}", ex.getMessage(), ex);
+        log.warn("Rejected request, unreadable body", ExceptionWithoutInput.standingInFor(ex));
         return problemResponse(
             HttpStatus.BAD_REQUEST,
             BAD_REQUEST_TITLE,
@@ -40,7 +41,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ProblemDetail> handleIllegalArgument(IllegalArgumentException ex) {
-        log.warn("Rejected request — invalid argument: {}", ex.getMessage(), ex);
+        log.warn("Rejected request, invalid argument", ex);
         return problemResponse(
             HttpStatus.BAD_REQUEST,
             BAD_REQUEST_TITLE,
@@ -51,7 +52,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ProblemDetail> handleConstraintViolation(ConstraintViolationException ex) {
-        log.warn("Rejected request — constraint violation: {}", ex.getMessage(), ex);
+        log.warn("Rejected request, constraint violation", ex);
         return problemResponse(
             HttpStatus.BAD_REQUEST,
             BAD_REQUEST_TITLE,
@@ -62,7 +63,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ProblemDetail> handleInvalidBody(MethodArgumentNotValidException ex) {
-        log.warn("Rejected request — invalid body: {}", ex.getMessage(), ex);
+        log.warn("Rejected request, invalid body", ex);
         return problemResponse(
             HttpStatus.BAD_REQUEST,
             BAD_REQUEST_TITLE,
@@ -73,7 +74,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(SqsRetryableException.class)
     public ResponseEntity<ProblemDetail> handleSqsRetryableException(SqsRetryableException ex) {
-        log.error("Retryable upstream error: {}", ex.getMessage(), ex);
+        log.error("Retryable upstream error", ex);
         return problemResponse(
             HttpStatus.BAD_GATEWAY,
             UPSTREAM_ERROR_TITLE,
@@ -84,7 +85,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(SqsNonRetryableException.class)
     public ResponseEntity<ProblemDetail> handleSqsNonRetryableException(SqsNonRetryableException ex) {
-        log.error("Non-retryable upstream error: {}", ex.getMessage(), ex);
+        log.error("Non-retryable upstream error", ex);
         return problemResponse(
             HttpStatus.BAD_GATEWAY,
             UPSTREAM_ERROR_TITLE,
@@ -95,7 +96,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(SqsException.class)
     public ResponseEntity<ProblemDetail> handleSqsException(SqsException ex) {
-        log.error("Upstream SQS error: {}", ex.getMessage(), ex);
+        log.error("Upstream SQS error", ex);
         return problemResponse(
             HttpStatus.BAD_GATEWAY,
             UPSTREAM_ERROR_TITLE,
@@ -114,7 +115,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<ProblemDetail> handleUnsupportedMediaType(HttpMediaTypeNotSupportedException ex) {
-        log.warn("Unsupported media type: {}", ex.getMessage(), ex);
+        log.warn("Unsupported media type", ex);
         return problemResponse(
             HttpStatus.UNSUPPORTED_MEDIA_TYPE,
             "Unsupported Media Type",
@@ -130,7 +131,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> handleException(Exception ex) {
-        log.error("Unexpected error: {}", ex.getMessage(), ex);
+        log.error("Unexpected error", ex);
         return problemResponse(
             HttpStatus.INTERNAL_SERVER_ERROR,
             "Internal Server Error",
@@ -145,7 +146,7 @@ public class GlobalExceptionHandler {
         String typePath,
         String detail
     ) {
-        String traceId = MDC.get(MDC_TRACE_ID);
+        String traceId = MDC.get(TraceContext.MDC_TRACE_ID);
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setType(URI.create(typePath));
         problem.setTitle(title);

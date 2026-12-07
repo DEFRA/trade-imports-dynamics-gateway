@@ -1,10 +1,15 @@
 package uk.gov.defra.cdp.dynamicsgateway.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.asWrittenByEcsEncoder;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -86,5 +91,18 @@ class EventEnvelopeTest {
 
         // When / Then
         assertThat(EventEnvelope.eventId(body)).isEmpty();
+    }
+
+    @Test
+    void eventId_shouldLogOneWarnLineHoldingNoPartOfTheBody_whenTheBodyIsNotJsonAndHoldsAName() {
+        List<ILoggingEvent> lines = loggedBy(EventEnvelope.class,
+            () -> EventEnvelope.eventId(objectMapper, "Alice Example, 1 High Street"));
+
+        assertThat(lines).hasSize(1);
+        ILoggingEvent line = lines.getFirst();
+        assertThat(line.getLevel()).isEqualTo(Level.WARN);
+        assertThat(line.getThrowableProxy().getClassName())
+            .isEqualTo("uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput");
+        assertThat(asWrittenByEcsEncoder(line).toString()).doesNotContain("Alice").doesNotContain("High Street");
     }
 }

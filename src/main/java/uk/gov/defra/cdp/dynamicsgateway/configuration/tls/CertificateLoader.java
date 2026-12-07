@@ -8,6 +8,8 @@ import java.util.Base64;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
+import uk.gov.defra.cdp.dynamicsgateway.logging.NamedValuesText;
 
 @Component
 @Slf4j
@@ -38,8 +40,10 @@ public class CertificateLoader {
         try {
             ByteArrayInputStream certStream = new ByteArrayInputStream(certData);
             X509Certificate cert = (X509Certificate) cf.generateCertificate(certStream);
-            log.info("Successfully loaded certificate: (Subject: {})",
-                cert.getSubjectX500Principal().getName());
+            LogFields.withTenantMessage(
+                    log.atInfo(),
+                    NamedValuesText.of("subject", cert.getSubjectX500Principal().getName()))
+                .log("Successfully loaded certificate");
             return cert;
         } catch (CertificateException e) {
             log.error("Failed to parse certificate, skipping it", e);

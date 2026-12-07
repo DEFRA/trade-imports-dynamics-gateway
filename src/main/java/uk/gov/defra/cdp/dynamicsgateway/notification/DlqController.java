@@ -19,15 +19,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
 
 /**
  * REST API over the notification DLQ.
  *
  * <ul>
  *   <li>{@code GET /dlq/notifications} — list a page of messages + approximate depth (open, no auth)</li>
- *   <li>{@code POST /dlq/notifications/replay-all} — move every DLQ message back onto the source queue
- *       (native SQS {@code StartMessageMoveTask}), guarded by the shared-secret header</li>
- *   <li>{@code POST /dlq/notifications/delete-all} — wipe the DLQ (native SQS {@code PurgeQueue}),
+ *   <li>{@code POST /dlq/notifications/replay-all} — move every DLQ message back onto the source queue,
+ *       guarded by the shared-secret header</li>
+ *   <li>{@code POST /dlq/notifications/delete-all} — wipe the DLQ,
  *       guarded by the shared-secret header</li>
  * </ul>
  *
@@ -67,7 +68,7 @@ public class DlqController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public void replayAll(
             @RequestHeader(value = "User-Id", required = false, defaultValue = "unknown") String userId) {
-        log.info("DLQ replay-all requested by {}", userId);
+        log.atInfo().addKeyValue(LogFields.USER_ID, userId).log("DLQ replay-all requested");
         dlqService.replayAll();
     }
 
@@ -80,7 +81,7 @@ public class DlqController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public void deleteAll(
             @RequestHeader(value = "User-Id", required = false, defaultValue = "unknown") String userId) {
-        log.info("DLQ delete-all requested by {}", userId);
+        log.atInfo().addKeyValue(LogFields.USER_ID, userId).log("DLQ delete-all requested");
         dlqService.deleteAll();
     }
 }

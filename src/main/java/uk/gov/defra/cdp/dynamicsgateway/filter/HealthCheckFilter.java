@@ -3,6 +3,7 @@ package uk.gov.defra.cdp.dynamicsgateway.filter;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.filter.Filter;
 import ch.qos.logback.core.spi.FilterReply;
+import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
 
 public class HealthCheckFilter extends Filter<ILoggingEvent> {
 
@@ -12,8 +13,8 @@ public class HealthCheckFilter extends Filter<ILoggingEvent> {
             return FilterReply.NEUTRAL;
         }
 
-        String url = event.getMDCPropertyMap().get("url.full");
-        if (url != null && url.contains("/health")) {
+        String urlPath = event.getMDCPropertyMap().get(LogFields.URL_PATH);
+        if (urlPath != null && urlPath.contains("/health")) {
             return FilterReply.DENY;
         }
 

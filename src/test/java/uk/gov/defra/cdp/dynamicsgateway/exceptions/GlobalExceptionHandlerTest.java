@@ -1,10 +1,16 @@
 package uk.gov.defra.cdp.dynamicsgateway.exceptions;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.tuple;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.asWrittenByEcsEncoder;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.fasterxml.jackson.core.JsonParseException;
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
 import java.util.List;
@@ -14,6 +20,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
+import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpInputMessage;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -21,6 +28,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -269,8 +277,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void handleInvalidBody_shouldReturn400WithProblemDetail() {
         // Given
-        MethodArgumentNotValidException ex = mock(MethodArgumentNotValidException.class);
-        when(ex.getMessage()).thenReturn("field error: aggregateId must not be blank");
+        MethodArgumentNotValidException ex = invalidBody();
 
         // When
         ResponseEntity<ProblemDetail> response = handler.handleInvalidBody(ex);
@@ -285,20 +292,68 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void handleUnreadableBody_shouldLogOneWarnLineWhoseCauseIsTheStandInWithNoPartOfTheBody() {
+        HttpMessageNotReadableException ex = new HttpMessageNotReadableException(
+            "JSON parse error: Unrecognized token 'Alice': was expecting JSON",
+            new JsonParseException(null, "Unrecognized token 'Alice'"),
+            (HttpInputMessage) null
+        );
+
+        List<ILoggingEvent> lines = loggedBy(GlobalExceptionHandler.class, () -> handler.handleUnreadableBody(ex));
+
+        ILoggingEvent line = assertOneLine(lines, Level.WARN, "Rejected request, unreadable body");
+        assertThat(keyValues(line)).isEmpty();
+        JsonNode encoded = asWrittenByEcsEncoder(line);
+        assertThat(encoded.path("error.type").asText())
+            .isEqualTo("uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput");
+        assertThat(encoded.path("error.message").asText())
+            .isEqualTo("Exception whose message can quote its input: "
+                + HttpMessageNotReadableException.class.getName());
+        assertThat(encoded.toString()).doesNotContain("Alice");
+    }
+
+    @Test
+    void handlers_shouldLogOneLineEachWithAFixedMessageAndTheThrowableAsItsCause() {
+        List<ILoggingEvent> lines = loggedBy(GlobalExceptionHandler.class, () -> {
+            handler.handleIllegalArgument(new IllegalArgumentException("aggregateId is required"));
+            handler.handleConstraintViolation(new ConstraintViolationException("limit: too big", Set.of()));
+            handler.handleInvalidBody(invalidBody());
+            handler.handleSqsRetryableException(new SqsRetryableException("ASB timeout", new RuntimeException()));
+            handler.handleSqsNonRetryableException(
+                new SqsNonRetryableException("message too large", new RuntimeException()));
+            handler.handleSqsException((SqsException) SqsException.builder().message("Queue does not exist").build());
+            handler.handleUnsupportedMediaType(
+                new HttpMediaTypeNotSupportedException(MediaType.TEXT_PLAIN, List.of(MediaType.APPLICATION_JSON)));
+            handler.handleException(new RuntimeException("something went wrong"));
+        });
+
+        assertThat(lines)
+            .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
+            .containsExactly(
+                tuple(Level.WARN, "Rejected request, invalid argument"),
+                tuple(Level.WARN, "Rejected request, constraint violation"),
+                tuple(Level.WARN, "Rejected request, invalid body"),
+                tuple(Level.ERROR, "Retryable upstream error"),
+                tuple(Level.ERROR, "Non-retryable upstream error"),
+                tuple(Level.ERROR, "Upstream SQS error"),
+                tuple(Level.WARN, "Unsupported media type"),
+                tuple(Level.ERROR, "Unexpected error"));
+        assertThat(lines).allSatisfy(line -> {
+            assertThat(keyValues(line)).isEmpty();
+            assertThat(line.getThrowableProxy()).isNotNull();
+        });
+    }
+
+    @Test
     void handleSqsRetryableException_shouldReturn502WithProblemDetail() {
         // Given
         SqsRetryableException ex = new SqsRetryableException("ASB timeout", new RuntimeException());
 
         // When
         ResponseEntity<ProblemDetail> response = handler.handleSqsRetryableException(ex);
-        ProblemDetail problem = response.getBody();
 
         // Then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
-        assertThat(problem).isNotNull();
-        assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_GATEWAY.value());
-        assertThat(problem.getType()).isEqualTo(URI.create("/problems/upstream-error"));
-        assertThat(problem.getDetail()).contains("Azure Service Bus");
+        assertUpstreamErrorProblem(response);
     }
 
     @Test
@@ -308,13 +363,28 @@ class GlobalExceptionHandlerTest {
 
         // When
         ResponseEntity<ProblemDetail> response = handler.handleSqsNonRetryableException(ex);
-        ProblemDetail problem = response.getBody();
 
         // Then
+        assertUpstreamErrorProblem(response);
+    }
+
+    private static void assertUpstreamErrorProblem(ResponseEntity<ProblemDetail> response) {
+        ProblemDetail problem = response.getBody();
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
         assertThat(problem).isNotNull();
         assertThat(problem.getStatus()).isEqualTo(HttpStatus.BAD_GATEWAY.value());
         assertThat(problem.getType()).isEqualTo(URI.create("/problems/upstream-error"));
         assertThat(problem.getDetail()).contains("Azure Service Bus");
+    }
+
+    private static MethodArgumentNotValidException invalidBody() {
+        try {
+            MethodParameter parameter =
+                new MethodParameter(GlobalExceptionHandlerTest.class.getDeclaredMethod("invalidBody"), -1);
+            return new MethodArgumentNotValidException(
+                parameter, new BeanPropertyBindingResult(new Object(), "body"));
+        } catch (NoSuchMethodException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

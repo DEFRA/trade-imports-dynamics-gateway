@@ -6,6 +6,8 @@ import static uk.gov.defra.cdp.dynamicsgateway.metrics.ExternalCall.SERVICE_BUS_
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.SQS_RECEIVE_MESSAGE;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.availability;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.durationCount;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ServiceBusFailures.nonTransientSendFailure;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ServiceBusFailures.transientSendFailure;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -16,10 +18,6 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-import com.azure.core.amqp.exception.AmqpErrorCondition;
-import com.azure.core.amqp.exception.AmqpException;
-import com.azure.messaging.servicebus.ServiceBusErrorSource;
-import com.azure.messaging.servicebus.ServiceBusException;
 import com.azure.messaging.servicebus.ServiceBusMessage;
 import com.azure.messaging.servicebus.ServiceBusReceivedMessage;
 import com.azure.messaging.servicebus.ServiceBusSenderClient;
@@ -59,6 +57,7 @@ import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
 import software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest;
 import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.Dependency;
+import uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedConsole;
 
 @Slf4j
 class NotificationSqsListenerIT extends IntegrationBase {
@@ -149,6 +148,30 @@ class NotificationSqsListenerIT extends IntegrationBase {
             assertThat(received.get().getMessageId()).isEqualTo(deduplicationId);
             assertThat(received.get().getSessionId()).isEqualTo(AGGREGATE_ID);
         });
+    }
+
+    @Test
+    void sqsToAsb_shouldWriteTheReceiveLineWithTheBareReferenceNestedAndNoFlatKeys() {
+        CapturedConsole console = CapturedConsole.captureSystemOut();
+        try (console) {
+            sendToSqs(notificationJson(AGGREGATE_ID), AGGREGATE_ID);
+            await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
+                assertThat(receiveLine(console)).isPresent());
+        }
+
+        JsonNode receive = receiveLine(console).orElseThrow();
+        assertThat(receive.path("event").path("reference").asText()).isEqualTo("GBN-AG-26-001");
+        assertThat(receive.path("tenant").path("message").asText())
+            .contains("receiveCount")
+            .contains("bodyLength");
+        assertThat(receive.has("event.reference")).isFalse();
+        assertThat(receive.has("tenant.message")).isFalse();
+        assertThat(receive.toString()).doesNotContain(AGGREGATE_ID);
+    }
+
+    private static Optional<JsonNode> receiveLine(CapturedConsole console) {
+        return console.firstJsonLine(line ->
+            "Received notification event from SQS".equals(line.path("message").asText()));
     }
 
     @Test
@@ -290,9 +313,7 @@ class NotificationSqsListenerIT extends IntegrationBase {
 
     @Test
     void sqsToAsb_shouldLeaveMessageInSqs_whenAsbFailureIsTransient() {
-        AmqpException transientCause = new AmqpException(true, "timeout", null, null);
-        ServiceBusException transientEx = new ServiceBusException(transientCause, ServiceBusErrorSource.SEND);
-        doThrow(transientEx).when(senderClient).sendMessage(any(ServiceBusMessage.class));
+        doThrow(transientSendFailure()).when(senderClient).sendMessage(any(ServiceBusMessage.class));
 
         String eventBody = notificationJson(AGGREGATE_ID);
         sendToSqs(eventBody, AGGREGATE_ID);
@@ -307,9 +328,7 @@ class NotificationSqsListenerIT extends IntegrationBase {
 
     @Test
     void sqsToAsb_shouldForwardMessage_whenAsbFailsTransientlyThenRecovers() {
-        AmqpException transientCause = new AmqpException(true, "timeout", null, null);
-        ServiceBusException transientEx = new ServiceBusException(transientCause, ServiceBusErrorSource.SEND);
-        doThrow(transientEx).doCallRealMethod().when(senderClient).sendMessage(any(ServiceBusMessage.class));
+        doThrow(transientSendFailure()).doCallRealMethod().when(senderClient).sendMessage(any(ServiceBusMessage.class));
 
         String eventBody = notificationJson(AGGREGATE_ID);
         sendToSqs(eventBody, AGGREGATE_ID);
@@ -339,9 +358,7 @@ class NotificationSqsListenerIT extends IntegrationBase {
 
     @Test
     void sqsToAsb_shouldDiscardMessage_whenAsbFailureIsNonTransient() {
-        AmqpException nonTransientCause = new AmqpException(false, AmqpErrorCondition.NOT_FOUND, "entity not found", null);
-        ServiceBusException nonTransientEx = new ServiceBusException(nonTransientCause, ServiceBusErrorSource.SEND);
-        doThrow(nonTransientEx).when(senderClient).sendMessage(any(ServiceBusMessage.class));
+        doThrow(nonTransientSendFailure()).when(senderClient).sendMessage(any(ServiceBusMessage.class));
 
         String eventBody = notificationJson(AGGREGATE_ID);
         sendToSqs(eventBody, AGGREGATE_ID);
@@ -355,9 +372,7 @@ class NotificationSqsListenerIT extends IntegrationBase {
 
     @Test
     void sqsToAsb_shouldLandMessageOnDlq_whenAsbFailsUntilRedeliveryIsExhausted() {
-        AmqpException transientCause = new AmqpException(true, "timeout", null, null);
-        ServiceBusException transientEx = new ServiceBusException(transientCause, ServiceBusErrorSource.SEND);
-        doThrow(transientEx).when(senderClient).sendMessage(any(ServiceBusMessage.class));
+        doThrow(transientSendFailure()).when(senderClient).sendMessage(any(ServiceBusMessage.class));
 
         String eventBody = notificationJson(AGGREGATE_ID);
         sendToSqs(eventBody, AGGREGATE_ID);

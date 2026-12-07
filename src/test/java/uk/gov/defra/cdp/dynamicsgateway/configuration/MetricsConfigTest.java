@@ -3,8 +3,11 @@ package uk.gov.defra.cdp.dynamicsgateway.configuration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.micrometer.core.annotation.Counted;
 import io.micrometer.core.annotation.Timed;
@@ -15,6 +18,7 @@ import io.micrometer.core.instrument.composite.CompositeMeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.lang.reflect.Method;
 import java.util.List;
+import java.util.Map;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.junit.jupiter.api.Test;
@@ -113,8 +117,22 @@ class MetricsConfigTest {
 
           assertThat(events)
               .extracting(ILoggingEvent::getFormattedMessage)
-              .containsExactly("Not publishing metrics to CloudWatch: aws.emf.enabled is not true");
-        });
+              .containsExactly("Not publishing metrics to CloudWatch: aws.emf.enabled is not true");        });
+  }
+
+  @Test
+  void emfMeterRegistry_logsTheNamespaceAndStepInTheTenantMessage_whenEmfIsEnabled() {
+    List<ILoggingEvent> events =
+        loggedBy(
+            MetricsConfig.class,
+            () ->
+                contextRunner
+                    .withPropertyValues("aws.emf.enabled=true")
+                    .run(context -> assertThat(context).hasNotFailed()));
+
+    ILoggingEvent line = assertOneLine(events, Level.INFO, "Publishing metrics to CloudWatch");
+    assertThat(keyValues(line))
+        .isEqualTo(Map.of("tenant.message", "namespace test-namespace, step PT1M"));
   }
 
   @Test

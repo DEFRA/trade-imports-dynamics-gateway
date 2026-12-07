@@ -87,3 +87,6 @@ logs/
 
 # AI reference files
 Claude.md
+
+# Log-check scripts
+.github/scripts/node_modules/
