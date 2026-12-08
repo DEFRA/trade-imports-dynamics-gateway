@@ -33,7 +33,7 @@
     <lombok.version>1.18.48</lombok.version>
     <logback-ecs-encoder.version>1.8.0</logback-ecs-encoder.version>
     <aws-embedded-metrics.version>4.2.0</aws-embedded-metrics.version>
-    <testcontainers.version>1.21.4</testcontainers.version>
+    <testcontainers.version>2.0.5</testcontainers.version>
     <jacoco.version>0.8.16</jacoco.version>
     <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
     <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
@@ -145,12 +145,12 @@
     </dependency>
     <dependency>
       <groupId>org.testcontainers</groupId>
-      <artifactId>azure</artifactId>
+      <artifactId>testcontainers-azure</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.testcontainers</groupId>
-      <artifactId>mssqlserver</artifactId>
+      <artifactId>testcontainers-mssqlserver</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
