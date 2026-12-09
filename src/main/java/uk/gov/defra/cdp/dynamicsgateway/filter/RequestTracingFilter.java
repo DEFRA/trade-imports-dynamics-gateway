@@ -1,7 +1,5 @@
 package uk.gov.defra.cdp.dynamicsgateway.filter;
 
-import static uk.gov.defra.cdp.dynamicsgateway.logging.TraceContext.MDC_TRACE_ID;
-
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -61,7 +59,7 @@ public class RequestTracingFilter implements Filter {
     private void putTraceIdInMdc(HttpServletRequest request) {
         String traceId = request.getHeader(traceIdHeaderName);
         if (traceId != null && !traceId.isBlank()) {
-            MDC.put(MDC_TRACE_ID, traceId);
+            MDC.put(LogFields.TRACE_ID, traceId);
         }
     }
 }

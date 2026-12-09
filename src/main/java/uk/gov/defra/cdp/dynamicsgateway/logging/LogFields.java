@@ -12,6 +12,7 @@ public final class LogFields {
   public static final String HTTP_REQUEST_METHOD = "http.request.method";
   public static final String URL_PATH = "url.path";
   public static final String HTTP_RESPONSE_STATUS_CODE = "http.response.status_code";
+  public static final String TRACE_ID = "trace.id";
 
   private LogFields() {}
 
