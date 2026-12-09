@@ -8,7 +8,7 @@ import org.springframework.http.client.ClientHttpRequestExecution;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.stereotype.Component;
-import uk.gov.defra.cdp.dynamicsgateway.logging.TraceContext;
+import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
 
 @Component
 public class TraceIdPropagationInterceptor implements ClientHttpRequestInterceptor {
@@ -22,7 +22,7 @@ public class TraceIdPropagationInterceptor implements ClientHttpRequestIntercept
     @Override
     public ClientHttpResponse intercept(
         HttpRequest request, byte[] body, ClientHttpRequestExecution execution) throws IOException {
-        String traceId = MDC.get(TraceContext.MDC_TRACE_ID);
+        String traceId = MDC.get(LogFields.TRACE_ID);
         if (traceId != null && !traceId.isBlank()) {
             request.getHeaders().set(headerName, traceId);
         }

@@ -11,6 +11,7 @@ import org.slf4j.event.Level;
 import org.slf4j.spi.LoggingEventBuilder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
 
 /**
  * Records each call to a dependency as the timer {@code external.call.duration} and the
@@ -124,10 +125,10 @@ public class ExternalCallRecorder {
     String action = call.dependency().tagValue() + "/" + call.operation();
     LoggingEventBuilder line =
         log.atLevel(level)
-            .addKeyValue("event.category", "external-call")
-            .addKeyValue("event.action", action)
-            .addKeyValue("event.outcome", outcome)
-            .addKeyValue("event.duration", elapsed.toNanos());
+            .addKeyValue(LogFields.EVENT_CATEGORY, "external-call")
+            .addKeyValue(LogFields.EVENT_ACTION, action)
+            .addKeyValue(LogFields.EVENT_OUTCOME, outcome)
+            .addKeyValue(LogFields.EVENT_DURATION, elapsed.toNanos());
     if (cause != null) {
       line.setCause(cause);
     }

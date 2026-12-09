@@ -13,6 +13,10 @@ public final class LogFields {
   public static final String URL_PATH = "url.path";
   public static final String HTTP_RESPONSE_STATUS_CODE = "http.response.status_code";
   public static final String TRACE_ID = "trace.id";
+  public static final String EVENT_CATEGORY = "event.category";
+  public static final String EVENT_ACTION = "event.action";
+  public static final String EVENT_OUTCOME = "event.outcome";
+  public static final String EVENT_DURATION = "event.duration";
 
   private LogFields() {}
 

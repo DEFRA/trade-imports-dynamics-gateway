@@ -1,7 +1,7 @@
 package uk.gov.defra.cdp.dynamicsgateway.logging;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static uk.gov.defra.cdp.dynamicsgateway.logging.TraceContext.MDC_TRACE_ID;
+import static uk.gov.defra.cdp.dynamicsgateway.logging.LogFields.TRACE_ID;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
 import uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.ThrowingRunnable;
@@ -101,7 +101,7 @@ class EcsEventEncoderTest {
   @Test
   void encode_shouldNestTheMdcEntriesWithAMappedPrefix_andShareOneObjectPerFirstSegment()
       throws IOException {
-    MDC.put(MDC_TRACE_ID, "trace-from-the-caller");
+    MDC.put(TRACE_ID, "trace-from-the-caller");
     MDC.put("tenant.id", "5900001");
     MDC.put("http.request.method", "GET");
     MDC.put("url.path", "/notifications");

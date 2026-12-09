@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import software.amazon.awssdk.services.sqs.model.SqsException;
 import uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput;
-import uk.gov.defra.cdp.dynamicsgateway.logging.TraceContext;
+import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
 
 @Slf4j
 @RestControllerAdvice
@@ -146,7 +146,7 @@ public class GlobalExceptionHandler {
         String typePath,
         String detail
     ) {
-        String traceId = MDC.get(TraceContext.MDC_TRACE_ID);
+        String traceId = MDC.get(LogFields.TRACE_ID);
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setType(URI.create(typePath));
         problem.setTitle(title);
