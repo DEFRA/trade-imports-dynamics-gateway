@@ -81,6 +81,16 @@ describe('checkLogs', () => {
     assert.ok(problems[0].startsWith('unit.log:1 "{not json"'))
   })
 
+  test('Should report a line whose key holds an invalid escape', () => {
+    const { problems } = checkOne('{"a\\xZ":1,"message":"m"}')
+
+    assert.equal(problems.length, 1)
+    assert.match(
+      problems[0],
+      /^unit\.log:1 "\{"a\\xZ":1,"message":"m"\}": dropped \S+$/
+    )
+  })
+
   test('Should quote the raw line, not undefined, for a JSON line with no message', () => {
     const text = '{"log.level":"INFO","http.request.method":"GET"}'
 
