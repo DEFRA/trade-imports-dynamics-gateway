@@ -1,4 +1,4 @@
-export const SERVICE_NAME = 'trade-imports-dynamics-gateway'
+const SERVICE_NAME = 'trade-imports-dynamics-gateway'
 
 export const SERVICE = { serviceName: SERVICE_NAME, serviceVersion: 'test' }
 
