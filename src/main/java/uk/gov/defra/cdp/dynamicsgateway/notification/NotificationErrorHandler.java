@@ -12,10 +12,6 @@ import org.springframework.messaging.Message;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsNonRetryableException;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsRetryableException;
 
-/**
- * Rethrows a failure whose cause chain holds an {@link SqsRetryableException}, so SQS redelivers the
- * message, and returns normally for any other failure, so the message is deleted.
- */
 @Slf4j
 public class NotificationErrorHandler implements ErrorHandler<Object> {
 
