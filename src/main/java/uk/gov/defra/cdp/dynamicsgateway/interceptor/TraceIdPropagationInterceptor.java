@@ -13,10 +13,11 @@ import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
 @Component
 public class TraceIdPropagationInterceptor implements ClientHttpRequestInterceptor {
 
-    private final String headerName;
+    private final String traceIdHeaderName;
 
-    public TraceIdPropagationInterceptor(@Value("${cdp.tracing.header-name}") String headerName) {
-        this.headerName = headerName;
+    public TraceIdPropagationInterceptor(
+        @Value("${cdp.tracing.header-name}") String traceIdHeaderName) {
+        this.traceIdHeaderName = traceIdHeaderName;
     }
 
     @Override
@@ -24,7 +25,7 @@ public class TraceIdPropagationInterceptor implements ClientHttpRequestIntercept
         HttpRequest request, byte[] body, ClientHttpRequestExecution execution) throws IOException {
         String traceId = MDC.get(LogFields.TRACE_ID);
         if (traceId != null && !traceId.isBlank()) {
-            request.getHeaders().set(headerName, traceId);
+            request.getHeaders().set(traceIdHeaderName, traceId);
         }
         return execution.execute(request, body);
     }
