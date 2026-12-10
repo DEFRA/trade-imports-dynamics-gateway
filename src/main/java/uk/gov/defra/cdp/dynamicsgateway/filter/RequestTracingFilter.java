@@ -41,8 +41,6 @@ public class RequestTracingFilter implements Filter {
             MDC.put(LogFields.HTTP_REQUEST_METHOD, httpRequest.getMethod());
             MDC.put(LogFields.URL_PATH, httpRequest.getRequestURI());
 
-            log.debug("Request received");
-
             chain.doFilter(request, response);
 
             if (response instanceof HttpServletResponse httpResponse) {

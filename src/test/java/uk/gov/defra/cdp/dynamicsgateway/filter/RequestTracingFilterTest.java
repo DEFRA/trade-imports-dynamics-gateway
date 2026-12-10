@@ -77,9 +77,8 @@ class RequestTracingFilterTest {
                 () -> filter.doFilter(request, response, chain));
 
         assertThat(lines).extracting(ILoggingEvent::getFormattedMessage)
-            .containsExactly("Request received", "Response sent");
-        assertThat(keyValues(lines.get(0))).isEmpty();
-        ILoggingEvent responseSent = lines.get(1);
+            .containsExactly("Response sent");
+        ILoggingEvent responseSent = lines.getFirst();
         assertThat(keyValues(responseSent)).isEqualTo(Map.of(LogFields.HTTP_RESPONSE_STATUS_CODE, 202));
         assertThat(responseSent.getMDCPropertyMap()).doesNotContainKey(LogFields.HTTP_RESPONSE_STATUS_CODE);
     }
