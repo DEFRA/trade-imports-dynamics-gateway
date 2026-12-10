@@ -1,9 +1,19 @@
 package uk.gov.defra.cdp.dynamicsgateway.configuration.tls;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import java.security.cert.X509Certificate;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -44,7 +54,44 @@ fA==
 
     @Test
     void testHandlesValidCertificate() {
+        assertNotNull(validCertificateLoader().loadCustomCertificate());
+    }
+
+    @Test
+    void loadCustomCertificate_shouldLogTheSubjectUnderAFixedMessage() {
+        CertificateLoader certificateLoader = validCertificateLoader();
+        List<X509Certificate> loaded = new ArrayList<>();
+
+        List<ILoggingEvent> lines = loggedBy(CertificateLoader.class,
+            () -> loaded.add(certificateLoader.loadCustomCertificate()));
+
+        ILoggingEvent line = assertOneLine(lines, Level.INFO, "Successfully loaded certificate");
+        assertThat(keyValues(line)).containsOnly(Map.entry(
+            "tenant.message", "subject " + loaded.getFirst().getSubjectX500Principal().getName()));
+    }
+
+    @Test
+    void loadCustomCertificate_shouldLogAFixedMessage_whenTheCertificateCannotBeParsed() {
+        CertificateLoader certificateLoader = new CertificateLoader("invalid");
+
+        List<ILoggingEvent> lines =
+            loggedBy(CertificateLoader.class, certificateLoader::loadCustomCertificate);
+
+        assertOneLine(lines, Level.ERROR, "Failed to parse the custom certificate; continuing without it");
+    }
+
+    @Test
+    void loadCustomCertificate_shouldLogAFixedMessage_whenNoCertificateIsSet() {
+        CertificateLoader certificateLoader = new CertificateLoader("");
+
+        List<ILoggingEvent> lines =
+            loggedBy(CertificateLoader.class, certificateLoader::loadCustomCertificate);
+
+        assertOneLine(lines, Level.INFO, "No custom certificates to load");
+    }
+
+    private static CertificateLoader validCertificateLoader() {
         byte[] encoded = Base64.getEncoder().encode(VALID_CERT_PEM.getBytes());
-        assertNotNull(new CertificateLoader(new String(encoded)).loadCustomCertificate());
+        return new CertificateLoader(new String(encoded));
     }
 }

@@ -46,7 +46,7 @@ public class CertificateLoader {
                 .log("Successfully loaded certificate");
             return cert;
         } catch (CertificateException e) {
-            log.error("Failed to parse certificate, skipping it", e);
+            log.error("Failed to parse the custom certificate; continuing without it", e);
             return null;
         }
     }
