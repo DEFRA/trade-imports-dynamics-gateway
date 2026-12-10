@@ -66,12 +66,12 @@ public final class CapturedLogs {
   }
 
   public static ILoggingEvent assertOneLine(
-      List<ILoggingEvent> lines, Level level, String formattedMessage) {
-    assertThat(lines).hasSize(1);
-    ILoggingEvent line = lines.getFirst();
-    assertThat(line.getLevel()).isEqualTo(level);
-    assertThat(line.getFormattedMessage()).isEqualTo(formattedMessage);
-    return line;
+      List<ILoggingEvent> events, Level level, String formattedMessage) {
+    assertThat(events).hasSize(1);
+    ILoggingEvent event = events.getFirst();
+    assertThat(event.getLevel()).isEqualTo(level);
+    assertThat(event.getFormattedMessage()).isEqualTo(formattedMessage);
+    return event;
   }
 
   public static Map<String, Object> keyValues(ILoggingEvent event) {
