@@ -66,6 +66,27 @@ public final class CapturedLogs {
     }
   }
 
+  public static ILoggingEvent assertOneLineWithFields(
+      List<ILoggingEvent> events, Level level, String formattedMessage, Map<String, Object> fields) {
+    ILoggingEvent event = assertOneLine(events, level, formattedMessage);
+    assertThat(keyValues(event)).isEqualTo(fields);
+    assertThat(event.getThrowableProxy()).isNull();
+    return event;
+  }
+
+  public static ILoggingEvent assertOneLineWithFieldsAndCause(
+      List<ILoggingEvent> events,
+      Level level,
+      String formattedMessage,
+      Map<String, Object> fields,
+      Class<? extends Throwable> causeType,
+      String causeMessage) {
+    ILoggingEvent event = assertOneLine(events, level, formattedMessage);
+    assertThat(keyValues(event)).isEqualTo(fields);
+    assertCause(event, causeType, causeMessage);
+    return event;
+  }
+
   public static ILoggingEvent assertOneLine(
       List<ILoggingEvent> events, Level level, String formattedMessage) {
     assertThat(events).hasSize(1);
