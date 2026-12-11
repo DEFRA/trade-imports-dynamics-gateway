@@ -2,6 +2,7 @@ package uk.gov.defra.cdp.dynamicsgateway.metrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertCause;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
@@ -86,9 +87,7 @@ class ExternalCallRecorderTest {
                 "event.action", "azure-service-bus/send-message",
                 "event.outcome", "failure",
                 "event.duration", 4_000_000L));
-    assertThat(line.getThrowableProxy().getClassName())
-        .isEqualTo("java.lang.IllegalStateException");
-    assertThat(line.getThrowableProxy().getMessage()).isEqualTo("The sender is disposed");
+    assertCause(line, IllegalStateException.class, "The sender is disposed");
   }
 
   @Test

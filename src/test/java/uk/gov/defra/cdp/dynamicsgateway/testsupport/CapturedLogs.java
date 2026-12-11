@@ -6,6 +6,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.IThrowableProxy;
 import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -72,6 +73,14 @@ public final class CapturedLogs {
     assertThat(event.getLevel()).isEqualTo(level);
     assertThat(event.getFormattedMessage()).isEqualTo(formattedMessage);
     return event;
+  }
+
+  public static void assertCause(
+      ILoggingEvent event, Class<? extends Throwable> type, String message) {
+    IThrowableProxy cause = event.getThrowableProxy();
+    assertThat(cause).isNotNull();
+    assertThat(cause.getClassName()).isEqualTo(type.getName());
+    assertThat(cause.getMessage()).isEqualTo(message);
   }
 
   public static Map<String, Object> keyValues(ILoggingEvent event) {
