@@ -8,6 +8,7 @@ import java.io.PrintStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
 
@@ -30,12 +31,15 @@ public final class CapturedConsole implements AutoCloseable {
     return captured.toString(StandardCharsets.UTF_8);
   }
 
-  public Optional<JsonNode> firstJsonLine(Predicate<JsonNode> matches) {
+  public List<JsonNode> jsonLines() {
     return Arrays.stream(completeLinesWritten().split("\n"))
         .filter(line -> line.trim().startsWith("{"))
         .map(CapturedConsole::parsed)
-        .filter(matches)
-        .findFirst();
+        .toList();
+  }
+
+  public Optional<JsonNode> firstJsonLine(Predicate<JsonNode> matches) {
+    return jsonLines().stream().filter(matches).findFirst();
   }
 
   private String completeLinesWritten() {

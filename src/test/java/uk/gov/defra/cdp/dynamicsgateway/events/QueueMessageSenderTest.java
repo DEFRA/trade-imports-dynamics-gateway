@@ -7,19 +7,26 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static uk.gov.defra.cdp.dynamicsgateway.metrics.ExternalCall.SERVICE_BUS_SEND_MESSAGE;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFields;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFieldsAndCause;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.durationCount;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.failureTotal;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.recordedCallCount;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.totalDurationMillis;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ServiceBusFailures.nonTransientSendFailure;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ServiceBusFailures.transientSendFailure;
 
-import com.azure.core.amqp.exception.AmqpException;
-import com.azure.messaging.servicebus.ServiceBusErrorSource;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.azure.messaging.servicebus.ServiceBusException;
 import com.azure.messaging.servicebus.ServiceBusMessage;
 import com.azure.messaging.servicebus.ServiceBusSenderClient;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,11 +39,13 @@ import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsRetryableException;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.Dependency;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.ExternalCallRecorder;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.LastCallOutcomes;
+import uk.gov.defra.cdp.dynamicsgateway.testsupport.QueueMessageSenders;
 
 @ExtendWith(MockitoExtension.class)
 class QueueMessageSenderTest {
 
     private static final long FIFTY_MILLIS_IN_NANOS = Duration.ofMillis(50).toNanos();
+    private static final String AGGREGATE_ID = "Imports.Notification.GBN-AG.GBN-AG-26-001";
 
     @Mock
     private ServiceBusSenderClient senderClient;
@@ -49,8 +58,102 @@ class QueueMessageSenderTest {
 
     @BeforeEach
     void setUp() {
-        queueMessageSender = new QueueMessageSender(
+        queueMessageSender = QueueMessageSenders.over(
             senderClient, new ExternalCallRecorder(meterRegistry, lastCallOutcomes, nanoTime::get));
+    }
+
+    @Test
+    void publish_shouldLogOneInfoLineWithTheBareReferenceAndTheMessageId_whenTheSendSucceeds() {
+        List<ILoggingEvent> lines = loggedBy(QueueMessageSender.class, () ->
+            queueMessageSender.publish("{\"key\":\"value\"}", AGGREGATE_ID, "event-123"));
+
+        assertOneLineWithFields(
+            lines,
+            Level.INFO,
+            "Event forwarded to Azure Service Bus",
+            Map.of(
+                "event.reference", "GBN-AG-26-001",
+                "tenant.message", "asbMessageId event-123"));
+    }
+
+    @Test
+    void publish_shouldLogOneWarnLineWithTheReasonAndTheCause_whenTheFailureIsTransient() {
+        ServiceBusException transientEx = transientSendFailure();
+        doThrow(transientEx).when(senderClient).sendMessage(any());
+
+        List<ILoggingEvent> lines = loggedBy(QueueMessageSender.class, () ->
+            assertThatThrownBy(() -> queueMessageSender.publish("{\"key\":\"value\"}", AGGREGATE_ID, "event-123"))
+                .isInstanceOf(SqsRetryableException.class));
+
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.WARN,
+            "Transient ASB error, retryable",
+            Map.of(
+                "event.reference", "GBN-AG-26-001",
+                "event.reason", String.valueOf(transientEx.getReason()),
+                "tenant.message", "asbMessageId event-123"),
+            ServiceBusException.class,
+            transientEx.getMessage());
+    }
+
+    @Test
+    void publish_shouldLogOneWarnLineWithTheReasonAndTheCause_whenTheFailureIsNotTransient() {
+        ServiceBusException nonTransientEx = nonTransientSendFailure();
+        doThrow(nonTransientEx).when(senderClient).sendMessage(any());
+
+        List<ILoggingEvent> lines = loggedBy(QueueMessageSender.class, () ->
+            assertThatThrownBy(() -> queueMessageSender.publish("{\"key\":\"value\"}", AGGREGATE_ID, "event-123"))
+                .isInstanceOf(SqsNonRetryableException.class));
+
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.WARN,
+            "Non-transient ASB error, non-retryable",
+            Map.of(
+                "event.reference", "GBN-AG-26-001",
+                "event.reason", String.valueOf(nonTransientEx.getReason()),
+                "tenant.message", "asbMessageId event-123"),
+            ServiceBusException.class,
+            nonTransientEx.getMessage());
+    }
+
+    @Test
+    void publish_shouldLogOneWarnLineWithTheCause_whenTheSenderIsDisposed() {
+        doThrow(new IllegalStateException("sender disposed")).when(senderClient).sendMessage(any());
+
+        List<ILoggingEvent> lines = loggedBy(QueueMessageSender.class, () ->
+            assertThatThrownBy(() -> queueMessageSender.publish("{\"key\":\"value\"}", AGGREGATE_ID, "event-123"))
+                .isInstanceOf(SqsRetryableException.class));
+
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.WARN,
+            "ASB sender in illegal state, retryable",
+            Map.of(
+                "event.reference", "GBN-AG-26-001",
+                "tenant.message", "asbMessageId event-123"),
+            IllegalStateException.class,
+            "sender disposed");
+    }
+
+    @Test
+    void publish_shouldLogOneErrorLineWithTheCause_whenTheFailureIsUnexpected() {
+        doThrow(new NullPointerException("null message")).when(senderClient).sendMessage(any());
+
+        List<ILoggingEvent> lines = loggedBy(QueueMessageSender.class, () ->
+            assertThatThrownBy(() -> queueMessageSender.publish("{\"key\":\"value\"}", AGGREGATE_ID, "event-123"))
+                .isInstanceOf(SqsNonRetryableException.class));
+
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.ERROR,
+            "Unexpected error sending to ASB, non-retryable",
+            Map.of(
+                "event.reference", "GBN-AG-26-001",
+                "tenant.message", "asbMessageId event-123"),
+            NullPointerException.class,
+            "null message");
     }
 
     @Test
@@ -134,9 +237,7 @@ class QueueMessageSenderTest {
 
     @Test
     void publish_shouldThrowSqsRetryableException_whenServiceBusExceptionIsTransient() {
-        AmqpException transientCause = new AmqpException(true, "timeout", null, null);
-        ServiceBusException transientEx = new ServiceBusException(transientCause, ServiceBusErrorSource.SEND);
-        doThrow(transientEx).when(senderClient).sendMessage(any());
+        doThrow(transientSendFailure()).when(senderClient).sendMessage(any());
 
         assertThatThrownBy(() -> queueMessageSender.publish("{\"key\":\"value\"}", "session-1"))
             .isInstanceOf(SqsRetryableException.class)
@@ -145,9 +246,7 @@ class QueueMessageSenderTest {
 
     @Test
     void publish_shouldThrowSqsNonRetryableException_whenServiceBusExceptionIsNotTransient() {
-        AmqpException nonTransientCause = new AmqpException(false, "too large", null, null);
-        ServiceBusException nonTransientEx = new ServiceBusException(nonTransientCause, ServiceBusErrorSource.SEND);
-        doThrow(nonTransientEx).when(senderClient).sendMessage(any());
+        doThrow(nonTransientSendFailure()).when(senderClient).sendMessage(any());
 
         assertThatThrownBy(() -> queueMessageSender.publish("{\"key\":\"value\"}", "session-1"))
             .isInstanceOf(SqsNonRetryableException.class)
@@ -179,11 +278,9 @@ class QueueMessageSenderTest {
 
     @Test
     void publish_shouldRecordTheSendAsOneFailedCallOfTheTimeItTook_andTheServiceBusAsUnavailable_andThrowRetryable_whenTheSendFailsTransiently() {
-        AmqpException transientCause = new AmqpException(true, "timeout", null, null);
-        ServiceBusException transientEx = new ServiceBusException(transientCause, ServiceBusErrorSource.SEND);
         doAnswer(invocation -> {
             nanoTime.addAndGet(FIFTY_MILLIS_IN_NANOS);
-            throw transientEx;
+            throw transientSendFailure();
         }).when(senderClient).sendMessage(any());
 
         assertThatThrownBy(() -> queueMessageSender.publish("{\"key\":\"value\"}", "session-1"))

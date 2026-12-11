@@ -8,24 +8,24 @@ import org.springframework.http.client.ClientHttpRequestExecution;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.stereotype.Component;
+import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
 
 @Component
 public class TraceIdPropagationInterceptor implements ClientHttpRequestInterceptor {
 
-    private static final String MDC_TRACE_ID = "trace.id";
+    private final String traceIdHeaderName;
 
-    private final String headerName;
-
-    public TraceIdPropagationInterceptor(@Value("${cdp.tracing.header-name}") String headerName) {
-        this.headerName = headerName;
+    public TraceIdPropagationInterceptor(
+        @Value("${cdp.tracing.header-name}") String traceIdHeaderName) {
+        this.traceIdHeaderName = traceIdHeaderName;
     }
 
     @Override
     public ClientHttpResponse intercept(
         HttpRequest request, byte[] body, ClientHttpRequestExecution execution) throws IOException {
-        String traceId = MDC.get(MDC_TRACE_ID);
+        String traceId = MDC.get(LogFields.TRACE_ID);
         if (traceId != null && !traceId.isBlank()) {
-            request.getHeaders().set(headerName, traceId);
+            request.getHeaders().set(traceIdHeaderName, traceId);
         }
         return execution.execute(request, body);
     }

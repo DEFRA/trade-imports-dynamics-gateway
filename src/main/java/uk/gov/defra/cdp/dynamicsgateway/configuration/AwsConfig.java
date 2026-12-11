@@ -20,6 +20,8 @@ import io.micrometer.core.instrument.MeterRegistry;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.SqsAsyncClientBuilder;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
+import uk.gov.defra.cdp.dynamicsgateway.logging.NamedValuesText;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.SqsCallRecorder;
 import uk.gov.defra.cdp.dynamicsgateway.notification.NotificationErrorHandler;
 
@@ -48,7 +50,9 @@ public class AwsConfig {
                 .apiCallTimeout(Duration.ofSeconds(30))
                 .addExecutionInterceptor(sqsCallRecorder));
         if (hasEndpointOverride()) {
-            log.info("Using SQS endpoint override: {}", appAwsConfig.endpointOverride());
+            LogFields.withTenantMessage(
+                    log.atInfo(), NamedValuesText.of("endpoint", appAwsConfig.endpointOverride()))
+                .log("Using SQS endpoint override");
             builder.endpointOverride(URI.create(appAwsConfig.endpointOverride()));
         }
         return builder.build();
@@ -62,9 +66,6 @@ public class AwsConfig {
         return SqsMessageListenerContainerFactory.builder()
             .configure(options -> options
                 .maxConcurrentMessages(sqsConfig.maxMessages())
-                // Keep the receive-poll batch in step with the concurrency ceiling: awspring asserts
-                // maxMessagesPerPoll <= maxConcurrentMessages (default 10), and there is no point
-                // fetching more than we can process at once.
                 .maxMessagesPerPoll(sqsConfig.maxMessages())
                 .pollTimeout(Duration.ofSeconds(sqsConfig.waitTimeSeconds())))
             .sqsAsyncClient(sqsAsyncClient)
@@ -112,7 +113,9 @@ public class AwsConfig {
         if (!hasEndpointOverride()) {
             return;
         }
-        log.info("Using S3 endpoint override: {}", appAwsConfig.endpointOverride());
+        LogFields.withTenantMessage(
+                log.atInfo(), NamedValuesText.of("endpoint", appAwsConfig.endpointOverride()))
+            .log("Using S3 endpoint override");
         builder.endpointOverride(URI.create(appAwsConfig.endpointOverride()))
             .serviceConfiguration(S3Configuration.builder()
                 .pathStyleAccessEnabled(true)

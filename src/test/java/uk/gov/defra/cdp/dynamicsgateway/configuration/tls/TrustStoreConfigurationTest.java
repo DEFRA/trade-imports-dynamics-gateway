@@ -6,11 +6,17 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import java.lang.reflect.Constructor;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.X509TrustManager;
 import org.junit.jupiter.api.Test;
@@ -44,10 +50,15 @@ fA==
     @Test
     void customSslContext_shouldUseDefaultTrustStore_whenNoCertProvided() {
         TrustStoreConfiguration config = new TrustStoreConfiguration(new CertificateLoader(null));
+        AtomicReference<SSLContext> sslContext = new AtomicReference<>();
 
-        SSLContext sslContext = config.customSslContext();
+        List<ILoggingEvent> lines =
+            loggedBy(TrustStoreConfiguration.class, () -> sslContext.set(config.customSslContext()));
 
-        assertThat(sslContext.getProtocol()).isEqualTo("TLS");
+        assertThat(sslContext.get().getProtocol()).isEqualTo("TLS");
+        ILoggingEvent initialised = lines.getLast();
+        assertThat(initialised.getFormattedMessage()).isEqualTo("Custom SSL context initialized");
+        assertThat(keyValues(initialised)).isEqualTo(Map.of("tenant.message", "customCertificates 0"));
     }
 
     @Test

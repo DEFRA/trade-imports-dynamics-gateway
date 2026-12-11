@@ -1,18 +1,17 @@
 package uk.gov.defra.cdp.dynamicsgateway.notification;
 
+import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.withNotification;
+
 import io.awspring.cloud.sqs.listener.SqsHeaders;
 import io.awspring.cloud.sqs.listener.errorhandler.ErrorHandler;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.Message;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsNonRetryableException;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsRetryableException;
 
-/**
- * Rethrows a failure whose cause chain holds an {@link SqsRetryableException}, so SQS redelivers the
- * message, and returns normally for any other failure, so the message is deleted.
- */
 @Slf4j
 public class NotificationErrorHandler implements ErrorHandler<Object> {
 
@@ -35,12 +34,16 @@ public class NotificationErrorHandler implements ErrorHandler<Object> {
         Throwable classified = findClassifiedCause(t);
         if (classified instanceof SqsRetryableException retryableException) {
             retryCounter.increment();
-            log.warn("Retryable error, message for aggregate {} left for retry", aggregateIdOf(message), classified);
+            withNotification(log.atWarn(), aggregateIdOf(message), "sqsMessageId", sqsMessageIdOf(message))
+                .setCause(classified)
+                .log("Retryable error, message left for retry");
             throw retryableException;
         }
 
         discardedCounter.increment();
-        log.error("Non-retryable error, message for aggregate {} will be deleted", aggregateIdOf(message), t);
+        withNotification(log.atError(), aggregateIdOf(message), "sqsMessageId", sqsMessageIdOf(message))
+            .setCause(t)
+            .log("Non-retryable error, message will be deleted");
     }
 
     private Throwable findClassifiedCause(Throwable t) {
@@ -54,7 +57,13 @@ public class NotificationErrorHandler implements ErrorHandler<Object> {
         return t;
     }
 
-    private static Object aggregateIdOf(Message<Object> message) {
-        return message.getHeaders().get(SqsHeaders.MessageSystemAttributes.SQS_MESSAGE_GROUP_ID_HEADER);
+    private static String aggregateIdOf(Message<Object> message) {
+        Object aggregateId =
+            message.getHeaders().get(SqsHeaders.MessageSystemAttributes.SQS_MESSAGE_GROUP_ID_HEADER);
+        return aggregateId == null ? null : aggregateId.toString();
+    }
+
+    private static UUID sqsMessageIdOf(Message<Object> message) {
+        return message.getHeaders().getId();
     }
 }

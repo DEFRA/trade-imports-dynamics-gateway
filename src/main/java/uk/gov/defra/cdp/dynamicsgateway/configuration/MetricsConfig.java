@@ -20,12 +20,13 @@ import org.springframework.context.annotation.Primary;
 import software.amazon.cloudwatchlogs.emf.config.EnvironmentConfigurationProvider;
 import software.amazon.cloudwatchlogs.emf.environment.Environments;
 import software.amazon.cloudwatchlogs.emf.logger.MetricsLogger;
+import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
+import uk.gov.defra.cdp.dynamicsgateway.logging.NamedValuesText;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.EmfMeterRegistry;
 
 /**
- * The meter registry the application records into: a composite of a cumulative registry, which the
- * actuator's {@code /metrics} endpoint reads, and the registry that publishes to CloudWatch when
- * {@code aws.emf.enabled} is true. Also a startup log line saying publishing is off when it is not,
+ * The meter registry the application records into: a composite of a cumulative registry and the
+ * registry that publishes to CloudWatch when {@code aws.emf.enabled} is true. Also a startup log line saying publishing is off when it is not,
  * and the aspects that record {@code @Timed} and {@code @Counted} methods.
  */
 @Slf4j
@@ -62,12 +63,15 @@ public class MetricsConfig {
     if (!environment.isBlank()) {
       EnvironmentConfigurationProvider.getConfig()
           .setEnvironmentOverride(Environments.valueOf(environment));
-      log.info("Writing metrics to the {} EMF environment", environment);
+      LogFields.withTenantMessage(log.atInfo(), NamedValuesText.of("environment", environment))
+          .log("Writing metrics to the EMF environment");
     }
     EmfMeterRegistry emfRegistry =
         new EmfMeterRegistry(namespace, step, Clock.SYSTEM, MetricsLogger::new);
     emfRegistry.start(new NamedThreadFactory("emf-meter-registry"));
-    log.info("Publishing metrics to CloudWatch namespace {} every {}", namespace, step);
+    LogFields.withTenantMessage(
+            log.atInfo(), NamedValuesText.of("namespace", namespace, "step", step))
+        .log("Publishing metrics to CloudWatch");
     return emfRegistry;
   }
 
@@ -79,7 +83,10 @@ public class MetricsConfig {
 
   @Bean
   TimedAspect timedAspect(MeterRegistry meterRegistry) {
-    log.debug("Creating TimedAspect for {}", meterRegistry.getClass().getSimpleName());
+    LogFields.withTenantMessage(
+            log.atDebug(),
+            NamedValuesText.of("meterRegistry", meterRegistry.getClass().getSimpleName()))
+        .log("Creating TimedAspect");
     return new TimedAspect(meterRegistry);
   }
 

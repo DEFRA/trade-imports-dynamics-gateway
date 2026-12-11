@@ -7,8 +7,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFields;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -124,6 +129,20 @@ class DlqServiceTest {
         assertThat(first.deduplicationId()).isEqualTo("dedup-1");
         assertThat(first.approximateReceiveCount()).isEqualTo(3);
         assertThat(first.body()).isEqualTo("{\"key\":\"a\"}");
+    }
+
+    @Test
+    void list_logsTheCountInTenantMessage() {
+        stubReceive(batch(
+            message("dedup-1", "{\"key\":\"a\"}", 3, "rh-1"),
+            message("dedup-2", "{\"key\":\"b\"}", 4, "rh-2")), EMPTY);
+        stubGetCount("7");
+        stubChangeVisibilityBatch();
+
+        List<ILoggingEvent> lines = loggedBy(DlqService.class, () -> service(DLQ_URL).list(10));
+
+        assertOneLineWithFields(
+            lines, Level.INFO, "Listed DLQ messages", Map.of("tenant.message", "count 2"));
     }
 
     @Test

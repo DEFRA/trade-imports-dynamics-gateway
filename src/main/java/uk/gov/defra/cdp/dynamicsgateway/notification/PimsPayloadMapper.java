@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsNonRetryableException;
+import uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput;
 import uk.gov.defra.cdp.dynamicsgateway.notification.outbox.OutboxEvent;
 
 @Component
@@ -22,7 +23,8 @@ class PimsPayloadMapper {
         try {
             return objectMapper.treeToValue(body, OutboxEvent.class);
         } catch (JsonProcessingException e) {
-            throw new SqsNonRetryableException("Failed to map body to OutboxEvent: " + e.getMessage(), e);
+            throw new SqsNonRetryableException(
+                "Failed to map body to OutboxEvent", ExceptionWithoutInput.standingInFor(e));
         }
     }
 
@@ -47,7 +49,8 @@ class PimsPayloadMapper {
             return objectMapper.writeValueAsString(pimsEvent);
         } catch (JsonProcessingException e) {
             throw new SqsNonRetryableException(
-                "Failed to map body to " + pimsEvent.getClass().getSimpleName() + ": " + e.getMessage(), e);
+                "Failed to map body to " + pimsEvent.getClass().getSimpleName(),
+                ExceptionWithoutInput.standingInFor(e));
         }
     }
 }

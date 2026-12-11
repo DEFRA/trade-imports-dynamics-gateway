@@ -8,62 +8,94 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ServiceBusFailures.transientSendFailure;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import com.azure.messaging.servicebus.ServiceBusMessage;
+import com.azure.messaging.servicebus.ServiceBusSenderClient;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.GlobalExceptionHandler;
-import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsRetryableException;
+import uk.gov.defra.cdp.dynamicsgateway.metrics.ExternalCallRecorder;
+import uk.gov.defra.cdp.dynamicsgateway.metrics.LastCallOutcomes;
+import uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs;
 
 @WebMvcTest(EventsSendController.class)
-@Import(GlobalExceptionHandler.class)
+@Import({
+    GlobalExceptionHandler.class,
+    QueueMessageSender.class,
+    ExternalCallRecorder.class,
+    LastCallOutcomes.class,
+    EventsSendControllerTest.MeterRegistryConfiguration.class
+})
 class EventsSendControllerTest {
+
+    private static final String AGGREGATE_ID = "Imports.Notification.GBN-AG.GBN-AG-26-001";
+
+    @TestConfiguration
+    static class MeterRegistryConfiguration {
+        @Bean
+        MeterRegistry meterRegistry() {
+            return new SimpleMeterRegistry();
+        }
+    }
 
     @Autowired
     private MockMvc mockMvc;
 
     @MockitoBean
-    private QueueMessageSender queueMessageSender;
+    private ServiceBusSenderClient senderClient;
 
     @Test
-    void post_returnsAccepted_forValidJson() throws Exception {
-        // Given
-        String body = "{\"aggregateId\":\"Imports.Notification.GBN-AG.GBN-AG-26-001\",\"key\":\"value\"}";
-        ArgumentCaptor<String> bodyCaptor = ArgumentCaptor.forClass(String.class);
-        ArgumentCaptor<String> sessionIdCaptor = ArgumentCaptor.forClass(String.class);
-
-        // When & Then
-        mockMvc.perform(post("/events")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body))
-            .andExpect(status().isAccepted());
-
-        verify(queueMessageSender).publish(bodyCaptor.capture(), sessionIdCaptor.capture());
-        assertThat(bodyCaptor.getValue()).isEqualTo(body);
-        assertThat(sessionIdCaptor.getValue()).isEqualTo("Imports.Notification.GBN-AG.GBN-AG-26-001");
+    void post_returnsAcceptedAndForwardsTheBodyWithTheAggregateIdAsSession_forValidJson() throws Exception {
+        assertAcceptedAndForwarded("{\"aggregateId\":\"" + AGGREGATE_ID + "\",\"key\":\"value\"}");
     }
 
     @Test
-    void post_returnsAccepted_forNestedJson() throws Exception {
-        // Given
-        String body = "{\"eventType\":\"NotificationSubmitted\",\"aggregateId\":\"Imports.Notification.GBN-AG.GBN-AG-26-001\",\"data\":{\"id\":\"123\"}}";
-        ArgumentCaptor<String> bodyCaptor = ArgumentCaptor.forClass(String.class);
-        ArgumentCaptor<String> sessionIdCaptor = ArgumentCaptor.forClass(String.class);
+    void post_returnsAcceptedAndForwardsTheBodyWithTheAggregateIdAsSession_forNestedJson() throws Exception {
+        assertAcceptedAndForwarded("{\"eventType\":\"NotificationSubmitted\",\"aggregateId\":\"" + AGGREGATE_ID
+            + "\",\"data\":{\"id\":\"123\"}}");
+    }
 
-        // When & Then
+    private void assertAcceptedAndForwarded(String body) throws Exception {
+        ArgumentCaptor<ServiceBusMessage> sent = ArgumentCaptor.forClass(ServiceBusMessage.class);
+
         mockMvc.perform(post("/events")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
             .andExpect(status().isAccepted());
 
-        verify(queueMessageSender).publish(bodyCaptor.capture(), sessionIdCaptor.capture());
-        assertThat(bodyCaptor.getValue()).isEqualTo(body);
-        assertThat(sessionIdCaptor.getValue()).isEqualTo("Imports.Notification.GBN-AG.GBN-AG-26-001");
+        verify(senderClient).sendMessage(sent.capture());
+        assertThat(sent.getValue().getBody()).hasToString(body);
+        assertThat(sent.getValue().getSessionId()).isEqualTo(AGGREGATE_ID);
+    }
+
+    @Test
+    void post_logsTheReceivedLineWithTheBareReference() throws Exception {
+        List<ILoggingEvent> lines = CapturedLogs.loggedBy(EventsSendController.class, () ->
+            mockMvc.perform(post("/events")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"aggregateId\":\"" + AGGREGATE_ID + "\"}"))
+                .andExpect(status().isAccepted()));
+
+        CapturedLogs.assertOneLineWithFields(
+            lines,
+            Level.INFO,
+            "Received event for forwarding to Azure Service Bus",
+            Map.of("event.reference", "GBN-AG-26-001"));
     }
 
     @Test
@@ -75,7 +107,7 @@ class EventsSendControllerTest {
             .andExpect(jsonPath("$.detail").exists())
             .andExpect(jsonPath("$.type").value("/problems/bad-request"));
 
-        verifyNoInteractions(queueMessageSender);
+        verifyNoInteractions(senderClient);
     }
 
     @Test
@@ -88,7 +120,7 @@ class EventsSendControllerTest {
             .andExpect(jsonPath("$.detail").exists())
             .andExpect(jsonPath("$.type").value("/problems/bad-request"));
 
-        verifyNoInteractions(queueMessageSender);
+        verifyNoInteractions(senderClient);
     }
 
     @Test
@@ -100,7 +132,7 @@ class EventsSendControllerTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.detail").value("Request parameter is invalid"));
 
-        verifyNoInteractions(queueMessageSender);
+        verifyNoInteractions(senderClient);
     }
 
     @Test
@@ -112,7 +144,7 @@ class EventsSendControllerTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.detail").value("Request parameter is invalid"));
 
-        verifyNoInteractions(queueMessageSender);
+        verifyNoInteractions(senderClient);
     }
 
     @Test
@@ -123,18 +155,19 @@ class EventsSendControllerTest {
                 .content("not json"))
             .andExpect(status().isUnsupportedMediaType());
 
-        verifyNoInteractions(queueMessageSender);
+        verifyNoInteractions(senderClient);
     }
 
     @Test
     void post_returnsBadGateway_whenServiceBusSendFails() throws Exception {
         // Given
-        doThrow(new SqsRetryableException("ASB error", new RuntimeException())).when(queueMessageSender).publish(any(), any());
+        doThrow(transientSendFailure())
+            .when(senderClient).sendMessage(any(ServiceBusMessage.class));
 
         // When & Then
         mockMvc.perform(post("/events")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"aggregateId\":\"Imports.Notification.GBN-AG.GBN-AG-26-001\"}"))
+                .content("{\"aggregateId\":\"" + AGGREGATE_ID + "\"}"))
             .andExpect(status().isBadGateway())
             .andExpect(jsonPath("$.detail").exists())
             .andExpect(jsonPath("$.type").value("/problems/upstream-error"));

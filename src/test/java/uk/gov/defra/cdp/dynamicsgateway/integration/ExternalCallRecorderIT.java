@@ -30,14 +30,18 @@ class ExternalCallRecorderIT extends IntegrationBase {
 
     JsonNode send = sendLine(console);
 
-    assertThat(send.path("trace.id").asText()).isEqualTo("trace-from-the-caller");
+    assertThat(send.path("trace").path("id").asText()).isEqualTo("trace-from-the-caller");
+    assertThat(send.path("http").path("request").path("method").asText()).isEqualTo("POST");
+    assertThat(send.path("url").path("path").asText()).isEqualTo("/events");
+    assertThat(send.has("trace.id")).isFalse();
+    assertThat(send.has("event.category")).isFalse();
     assertThat(send.path("event").path("category").asText()).isEqualTo("external-call");
     assertThat(send.path("event").path("outcome").asText()).isEqualTo("success");
     assertThat(send.path("event").path("duration").isIntegralNumber()).isTrue();
   }
 
   @Test
-  void theConsoleWritesAFailedSendLineWithTheErrorTypeAndMessageButNoStackTrace() {
+  void theConsoleWritesAFailedSendLineWithTheCauseAsErrorTypeAndMessage() {
     doThrow(new IllegalStateException("sender disposed"))
         .when(senderClient)
         .sendMessage(any(ServiceBusMessage.class));
@@ -53,6 +57,7 @@ class ExternalCallRecorderIT extends IntegrationBase {
     assertThat(failedSend.path("error.type").asText()).isEqualTo("java.lang.IllegalStateException");
     assertThat(failedSend.path("error.message").asText()).isEqualTo("sender disposed");
     assertThat(failedSend.has("error.stack_trace")).isFalse();
+    assertThat(failedSend.has("event.category")).isFalse();
   }
 
   private static JsonNode sendLine(CapturedConsole console) {
