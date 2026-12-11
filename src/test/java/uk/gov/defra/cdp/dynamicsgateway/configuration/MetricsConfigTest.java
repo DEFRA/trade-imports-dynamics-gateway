@@ -3,8 +3,7 @@ package uk.gov.defra.cdp.dynamicsgateway.configuration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFields;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
 import ch.qos.logback.classic.Level;
@@ -131,9 +130,11 @@ class MetricsConfigTest {
                     .withPropertyValues("aws.emf.enabled=true")
                     .run(context -> assertThat(context).hasNotFailed()));
 
-    ILoggingEvent line = assertOneLine(events, Level.INFO, "Publishing metrics to CloudWatch");
-    assertThat(keyValues(line))
-        .isEqualTo(Map.of("tenant.message", "namespace test-namespace, step PT1M"));
+    assertOneLineWithFields(
+        events,
+        Level.INFO,
+        "Publishing metrics to CloudWatch",
+        Map.of("tenant.message", "namespace test-namespace, step PT1M"));
   }
 
   @Test

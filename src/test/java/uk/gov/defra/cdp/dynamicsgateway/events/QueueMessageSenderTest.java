@@ -7,8 +7,8 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static uk.gov.defra.cdp.dynamicsgateway.metrics.ExternalCall.SERVICE_BUS_SEND_MESSAGE;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFields;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFieldsAndCause;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.durationCount;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.failureTotal;
@@ -67,11 +67,13 @@ class QueueMessageSenderTest {
         List<ILoggingEvent> lines = loggedBy(QueueMessageSender.class, () ->
             queueMessageSender.publish("{\"key\":\"value\"}", AGGREGATE_ID, "event-123"));
 
-        ILoggingEvent line = assertOneLine(lines, Level.INFO, "Event forwarded to Azure Service Bus");
-        assertThat(keyValues(line)).isEqualTo(Map.of(
-            "event.reference", "GBN-AG-26-001",
-            "tenant.message", "asbMessageId event-123"));
-        assertThat(line.getThrowableProxy()).isNull();
+        assertOneLineWithFields(
+            lines,
+            Level.INFO,
+            "Event forwarded to Azure Service Bus",
+            Map.of(
+                "event.reference", "GBN-AG-26-001",
+                "tenant.message", "asbMessageId event-123"));
     }
 
     @Test
@@ -83,12 +85,16 @@ class QueueMessageSenderTest {
             assertThatThrownBy(() -> queueMessageSender.publish("{\"key\":\"value\"}", AGGREGATE_ID, "event-123"))
                 .isInstanceOf(SqsRetryableException.class));
 
-        ILoggingEvent line = assertOneLine(lines, Level.WARN, "Transient ASB error, retryable");
-        assertThat(keyValues(line)).isEqualTo(Map.of(
-            "event.reference", "GBN-AG-26-001",
-            "event.reason", String.valueOf(transientEx.getReason()),
-            "tenant.message", "asbMessageId event-123"));
-        assertThat(line.getThrowableProxy().getClassName()).isEqualTo(ServiceBusException.class.getName());
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.WARN,
+            "Transient ASB error, retryable",
+            Map.of(
+                "event.reference", "GBN-AG-26-001",
+                "event.reason", String.valueOf(transientEx.getReason()),
+                "tenant.message", "asbMessageId event-123"),
+            ServiceBusException.class,
+            transientEx.getMessage());
     }
 
     @Test
@@ -100,12 +106,16 @@ class QueueMessageSenderTest {
             assertThatThrownBy(() -> queueMessageSender.publish("{\"key\":\"value\"}", AGGREGATE_ID, "event-123"))
                 .isInstanceOf(SqsNonRetryableException.class));
 
-        ILoggingEvent line = assertOneLine(lines, Level.WARN, "Non-transient ASB error, non-retryable");
-        assertThat(keyValues(line)).isEqualTo(Map.of(
-            "event.reference", "GBN-AG-26-001",
-            "event.reason", String.valueOf(nonTransientEx.getReason()),
-            "tenant.message", "asbMessageId event-123"));
-        assertThat(line.getThrowableProxy().getClassName()).isEqualTo(ServiceBusException.class.getName());
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.WARN,
+            "Non-transient ASB error, non-retryable",
+            Map.of(
+                "event.reference", "GBN-AG-26-001",
+                "event.reason", String.valueOf(nonTransientEx.getReason()),
+                "tenant.message", "asbMessageId event-123"),
+            ServiceBusException.class,
+            nonTransientEx.getMessage());
     }
 
     @Test
@@ -116,11 +126,15 @@ class QueueMessageSenderTest {
             assertThatThrownBy(() -> queueMessageSender.publish("{\"key\":\"value\"}", AGGREGATE_ID, "event-123"))
                 .isInstanceOf(SqsRetryableException.class));
 
-        ILoggingEvent line = assertOneLine(lines, Level.WARN, "ASB sender in illegal state, retryable");
-        assertThat(keyValues(line)).isEqualTo(Map.of(
-            "event.reference", "GBN-AG-26-001",
-            "tenant.message", "asbMessageId event-123"));
-        assertThat(line.getThrowableProxy().getClassName()).isEqualTo(IllegalStateException.class.getName());
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.WARN,
+            "ASB sender in illegal state, retryable",
+            Map.of(
+                "event.reference", "GBN-AG-26-001",
+                "tenant.message", "asbMessageId event-123"),
+            IllegalStateException.class,
+            "sender disposed");
     }
 
     @Test
@@ -131,11 +145,15 @@ class QueueMessageSenderTest {
             assertThatThrownBy(() -> queueMessageSender.publish("{\"key\":\"value\"}", AGGREGATE_ID, "event-123"))
                 .isInstanceOf(SqsNonRetryableException.class));
 
-        ILoggingEvent line = assertOneLine(lines, Level.ERROR, "Unexpected error sending to ASB, non-retryable");
-        assertThat(keyValues(line)).isEqualTo(Map.of(
-            "event.reference", "GBN-AG-26-001",
-            "tenant.message", "asbMessageId event-123"));
-        assertThat(line.getThrowableProxy().getClassName()).isEqualTo(NullPointerException.class.getName());
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.ERROR,
+            "Unexpected error sending to ASB, non-retryable",
+            Map.of(
+                "event.reference", "GBN-AG-26-001",
+                "tenant.message", "asbMessageId event-123"),
+            NullPointerException.class,
+            "null message");
     }
 
     @Test

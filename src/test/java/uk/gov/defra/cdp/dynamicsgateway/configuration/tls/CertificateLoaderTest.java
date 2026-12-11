@@ -1,10 +1,9 @@
 package uk.gov.defra.cdp.dynamicsgateway.configuration.tls;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFields;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
 import ch.qos.logback.classic.Level;
@@ -65,9 +64,13 @@ fA==
         List<ILoggingEvent> lines = loggedBy(CertificateLoader.class,
             () -> loaded.add(certificateLoader.loadCustomCertificate()));
 
-        ILoggingEvent line = assertOneLine(lines, Level.INFO, "Successfully loaded certificate");
-        assertThat(keyValues(line)).containsOnly(Map.entry(
-            "tenant.message", "subject " + loaded.getFirst().getSubjectX500Principal().getName()));
+        assertOneLineWithFields(
+            lines,
+            Level.INFO,
+            "Successfully loaded certificate",
+            Map.of(
+                "tenant.message",
+                "subject " + loaded.getFirst().getSubjectX500Principal().getName()));
     }
 
     @Test

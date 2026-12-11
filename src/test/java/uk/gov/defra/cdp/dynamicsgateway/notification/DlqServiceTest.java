@@ -7,8 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFields;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
 import ch.qos.logback.classic.Level;
@@ -142,8 +141,8 @@ class DlqServiceTest {
 
         List<ILoggingEvent> lines = loggedBy(DlqService.class, () -> service(DLQ_URL).list(10));
 
-        ILoggingEvent line = assertOneLine(lines, Level.INFO, "Listed DLQ messages");
-        assertThat(keyValues(line)).isEqualTo(Map.of("tenant.message", "count 2"));
+        assertOneLineWithFields(
+            lines, Level.INFO, "Listed DLQ messages", Map.of("tenant.message", "count 2"));
     }
 
     @Test

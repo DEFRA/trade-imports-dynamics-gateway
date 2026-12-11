@@ -3,8 +3,7 @@ package uk.gov.defra.cdp.dynamicsgateway.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFieldsAndCause;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
 import ch.qos.logback.classic.Level;
@@ -108,11 +107,15 @@ class NotificationErrorHandlerTest {
         List<ILoggingEvent> lines = loggedBy(NotificationErrorHandler.class,
             () -> assertThatThrownBy(() -> handler.handle(msg, retryable)).isInstanceOf(SqsRetryableException.class));
 
-        ILoggingEvent line = assertOneLine(lines, Level.WARN, "Retryable error, message left for retry");
-        assertThat(keyValues(line)).isEqualTo(Map.of(
-            "event.reference", "GBN-AG-26-001",
-            "tenant.message", "sqsMessageId " + msg.getHeaders().getId()));
-        assertThat(line.getThrowableProxy().getClassName()).isEqualTo(SqsRetryableException.class.getName());
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.WARN,
+            "Retryable error, message left for retry",
+            Map.of(
+                "event.reference", "GBN-AG-26-001",
+                "tenant.message", "sqsMessageId " + msg.getHeaders().getId()),
+            SqsRetryableException.class,
+            "transient");
     }
 
     @Test
@@ -122,11 +125,15 @@ class NotificationErrorHandlerTest {
 
         List<ILoggingEvent> lines = loggedBy(NotificationErrorHandler.class, () -> handler.handle(msg, nonRetryable));
 
-        ILoggingEvent line = assertOneLine(lines, Level.ERROR, "Non-retryable error, message will be deleted");
-        assertThat(keyValues(line)).isEqualTo(Map.of(
-            "event.reference", "GBN-AG-26-001",
-            "tenant.message", "sqsMessageId " + msg.getHeaders().getId()));
-        assertThat(line.getThrowableProxy().getClassName()).isEqualTo(SqsNonRetryableException.class.getName());
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.ERROR,
+            "Non-retryable error, message will be deleted",
+            Map.of(
+                "event.reference", "GBN-AG-26-001",
+                "tenant.message", "sqsMessageId " + msg.getHeaders().getId()),
+            SqsNonRetryableException.class,
+            "permanent");
     }
 
     private Message<Object> groupedMessage() {

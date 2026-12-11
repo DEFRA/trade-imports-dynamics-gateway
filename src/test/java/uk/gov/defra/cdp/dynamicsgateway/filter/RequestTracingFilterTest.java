@@ -1,7 +1,7 @@
 package uk.gov.defra.cdp.dynamicsgateway.filter;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFields;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
 import ch.qos.logback.classic.Level;
@@ -76,10 +76,12 @@ class RequestTracingFilterTest {
                 Level.DEBUG,
                 () -> filter.doFilter(request, response, chain));
 
-        assertThat(lines).extracting(ILoggingEvent::getFormattedMessage)
-            .containsExactly("Response sent");
-        ILoggingEvent responseSent = lines.getFirst();
-        assertThat(keyValues(responseSent)).isEqualTo(Map.of(LogFields.HTTP_RESPONSE_STATUS_CODE, 202));
+        ILoggingEvent responseSent =
+            assertOneLineWithFields(
+                lines,
+                Level.DEBUG,
+                "Response sent",
+                Map.of(LogFields.HTTP_RESPONSE_STATUS_CODE, 202));
         assertThat(responseSent.getMDCPropertyMap()).doesNotContainKey(LogFields.HTTP_RESPONSE_STATUS_CODE);
     }
 

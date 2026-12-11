@@ -1,8 +1,7 @@
 package uk.gov.defra.cdp.dynamicsgateway.filter;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFields;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
 import ch.qos.logback.classic.Level;
@@ -94,7 +93,7 @@ class AdminSecretFilterTest {
         assertThat(chain.getRequest()).isNull();
         assertThat(response.getStatus()).isEqualTo(401);
         assertThat(response.getContentAsString()).isEmpty();
-        ILoggingEvent line = assertOneLine(lines, Level.WARN, "Refused privileged request");
-        assertThat(keyValues(line)).isEqualTo(Map.of("event.reason", reason));
+        assertOneLineWithFields(
+            lines, Level.WARN, "Refused privileged request", Map.of("event.reason", reason));
     }
 }

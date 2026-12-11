@@ -11,6 +11,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFields;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.asWrittenByEcsEncoder;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
@@ -107,11 +108,14 @@ class NotificationSqsListenerTest {
         List<ILoggingEvent> lines = loggedBy(NotificationSqsListener.class,
             () -> listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT));
 
-        ILoggingEvent line = assertOneLine(lines, Level.INFO, "Received notification event from SQS");
-        assertThat(keyValues(line)).isEqualTo(Map.of(
-            "event.reference", REFERENCE,
-            "tenant.message", "deduplicationId " + DEDUP_ID + ", receiveCount 1, bodyLength "
-                + VALID_BODY.length()));
+        assertOneLineWithFields(
+            lines,
+            Level.INFO,
+            "Received notification event from SQS",
+            Map.of(
+                "event.reference", REFERENCE,
+                "tenant.message", "deduplicationId " + DEDUP_ID + ", receiveCount 1, bodyLength "
+                    + VALID_BODY.length()));
     }
 
     @Test

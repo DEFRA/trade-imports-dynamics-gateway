@@ -169,8 +169,8 @@ class DlqControllerTest {
             mockMvc.perform(post(REPLAY_ALL_PATH).header("User-Id", "operator-1"))
                 .andExpect(status().isAccepted()));
 
-        ILoggingEvent line = CapturedLogs.assertOneLine(lines, Level.INFO, "DLQ replay-all requested");
-        assertThat(CapturedLogs.keyValues(line)).isEqualTo(Map.of("user.id", "operator-1"));
+        CapturedLogs.assertOneLineWithFields(
+            lines, Level.INFO, "DLQ replay-all requested", Map.of("user.id", "operator-1"));
     }
 
     @Test
@@ -179,8 +179,8 @@ class DlqControllerTest {
             mockMvc.perform(post(REPLAY_ALL_PATH))
                 .andExpect(status().isAccepted()));
 
-        ILoggingEvent line = CapturedLogs.assertOneLine(lines, Level.INFO, "DLQ replay-all requested");
-        assertThat(CapturedLogs.keyValues(line)).isEqualTo(Map.of("user.id", "unknown"));
+        CapturedLogs.assertOneLineWithFields(
+            lines, Level.INFO, "DLQ replay-all requested", Map.of("user.id", "unknown"));
     }
 
     @Test
@@ -213,8 +213,8 @@ class DlqControllerTest {
             mockMvc.perform(post(DELETE_ALL_PATH).header("User-Id", "operator-1"))
                 .andExpect(status().isAccepted()));
 
-        ILoggingEvent line = CapturedLogs.assertOneLine(lines, Level.INFO, "DLQ delete-all requested");
-        assertThat(CapturedLogs.keyValues(line)).isEqualTo(Map.of("user.id", "operator-1"));
+        CapturedLogs.assertOneLineWithFields(
+            lines, Level.INFO, "DLQ delete-all requested", Map.of("user.id", "operator-1"));
     }
 
     @Test
@@ -223,8 +223,8 @@ class DlqControllerTest {
             mockMvc.perform(post(DELETE_ALL_PATH))
                 .andExpect(status().isAccepted()));
 
-        ILoggingEvent line = CapturedLogs.assertOneLine(lines, Level.INFO, "DLQ delete-all requested");
-        assertThat(CapturedLogs.keyValues(line)).isEqualTo(Map.of("user.id", "unknown"));
+        CapturedLogs.assertOneLineWithFields(
+            lines, Level.INFO, "DLQ delete-all requested", Map.of("user.id", "unknown"));
     }
 
     @Test

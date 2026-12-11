@@ -91,8 +91,11 @@ class EventsSendControllerTest {
                     .content("{\"aggregateId\":\"" + AGGREGATE_ID + "\"}"))
                 .andExpect(status().isAccepted()));
 
-        ILoggingEvent line = CapturedLogs.assertOneLine(lines, Level.INFO, "Received event for forwarding to Azure Service Bus");
-        assertThat(CapturedLogs.keyValues(line)).isEqualTo(Map.of("event.reference", "GBN-AG-26-001"));
+        CapturedLogs.assertOneLineWithFields(
+            lines,
+            Level.INFO,
+            "Received event for forwarding to Azure Service Bus",
+            Map.of("event.reference", "GBN-AG-26-001"));
     }
 
     @Test
