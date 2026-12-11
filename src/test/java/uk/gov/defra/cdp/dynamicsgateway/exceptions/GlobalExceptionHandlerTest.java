@@ -2,7 +2,7 @@ package uk.gov.defra.cdp.dynamicsgateway.exceptions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFieldsAndCause;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.asWrittenByEcsEncoder;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.AfterEach;
@@ -29,12 +30,14 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.services.sqs.model.PurgeQueueInProgressException;
 import software.amazon.awssdk.services.sqs.model.SqsException;
+import uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput;
 
 class GlobalExceptionHandlerTest {
 
@@ -301,8 +304,14 @@ class GlobalExceptionHandlerTest {
 
         List<ILoggingEvent> lines = loggedBy(GlobalExceptionHandler.class, () -> handler.handleUnreadableBody(ex));
 
-        ILoggingEvent line = assertOneLine(lines, Level.WARN, "Rejected request, unreadable body");
-        assertThat(keyValues(line)).isEmpty();
+        ILoggingEvent line = assertOneLineWithFieldsAndCause(
+            lines,
+            Level.WARN,
+            "Rejected request, unreadable body",
+            Map.of(),
+            ExceptionWithoutInput.class,
+            "Exception whose message can quote its input: "
+                + HttpMessageNotReadableException.class.getName());
         JsonNode encoded = asWrittenByEcsEncoder(line);
         assertThat(encoded.path("error.type").asText())
             .isEqualTo(HttpMessageNotReadableException.class.getName());
@@ -342,6 +351,24 @@ class GlobalExceptionHandlerTest {
             assertThat(keyValues(line)).isEmpty();
             assertThat(line.getThrowableProxy()).isNotNull();
         });
+    }
+
+    @Test
+    void handleInvalidBody_shouldLogTheStandInAndNoRejectedValue() {
+        MethodArgumentNotValidException exception = invalidBody();
+        exception.getBindingResult().addError(
+            new FieldError("body", "origin", "rejected-origin-value", false, null, null, "must not be null"));
+
+        ILoggingEvent line = assertOneLineWithFieldsAndCause(
+            loggedBy(GlobalExceptionHandler.class, () -> handler.handleInvalidBody(exception)),
+            Level.WARN,
+            "Rejected request, invalid body",
+            Map.of(),
+            ExceptionWithoutInput.class,
+            "Exception whose message can quote its input: "
+                + MethodArgumentNotValidException.class.getName());
+
+        assertThat(asWrittenByEcsEncoder(line).toString()).doesNotContain("rejected-origin-value");
     }
 
     @Test

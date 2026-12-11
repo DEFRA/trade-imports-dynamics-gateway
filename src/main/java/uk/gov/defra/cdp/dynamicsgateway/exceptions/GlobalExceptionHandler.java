@@ -63,7 +63,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ProblemDetail> handleInvalidBody(MethodArgumentNotValidException ex) {
-        log.warn("Rejected request, invalid body", ex);
+        log.warn("Rejected request, invalid body", ExceptionWithoutInput.standingInFor(ex));
         return problemResponse(
             HttpStatus.BAD_REQUEST,
             BAD_REQUEST_TITLE,
