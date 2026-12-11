@@ -77,18 +77,15 @@ describe('checkLogs', () => {
     const { checked, problems } = checkOne('{not json')
 
     assert.equal(checked, 1)
-    assert.equal(problems.length, 1)
-    assert.ok(problems[0].startsWith('unit.log:1 "{not json"'))
+    assert.deepEqual(problems, ['unit.log:1 "{not json": dropped temp_log'])
   })
 
   test('Should report a line whose key holds an invalid escape', () => {
     const { problems } = checkOne('{"a\\xZ":1,"message":"m"}')
 
-    assert.equal(problems.length, 1)
-    assert.match(
-      problems[0],
-      /^unit\.log:1 "\{"a\\xZ":1,"message":"m"\}": dropped \S+$/
-    )
+    assert.deepEqual(problems, [
+      'unit.log:1 "{"a\\xZ":1,"message":"m"}": dropped temp_log'
+    ])
   })
 
   test('Should quote the raw line, not undefined, for a JSON line with no message', () => {
