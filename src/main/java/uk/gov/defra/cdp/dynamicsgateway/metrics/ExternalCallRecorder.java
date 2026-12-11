@@ -93,7 +93,7 @@ public class ExternalCallRecorder {
    */
   public void recordSuccess(ExternalCall call, Duration elapsed) {
     recordMeters(call, elapsed, 0);
-    logCall(Level.INFO, call, "success", elapsed, null);
+    logCall(Level.INFO, call, "success", elapsed, null, "External call succeeded");
     lastCallOutcomes.recordSuccess(call.dependency());
   }
 
@@ -106,7 +106,7 @@ public class ExternalCallRecorder {
    */
   public void recordFailure(ExternalCall call, Duration elapsed, Throwable cause) {
     recordMeters(call, elapsed, 1);
-    logCall(Level.WARN, call, "failure", elapsed, cause);
+    logCall(Level.WARN, call, "failure", elapsed, cause, "External call failed");
     lastCallOutcomes.recordFailure(call.dependency());
   }
 
@@ -121,7 +121,12 @@ public class ExternalCallRecorder {
   }
 
   private static void logCall(
-      Level level, ExternalCall call, String outcome, Duration elapsed, Throwable cause) {
+      Level level,
+      ExternalCall call,
+      String outcome,
+      Duration elapsed,
+      Throwable cause,
+      String message) {
     String action = call.dependency().tagValue() + "/" + call.operation();
     LoggingEventBuilder line =
         log.atLevel(level)
@@ -132,6 +137,6 @@ public class ExternalCallRecorder {
     if (cause != null) {
       line.setCause(cause);
     }
-    line.log("External call completed");
+    line.log(message);
   }
 }

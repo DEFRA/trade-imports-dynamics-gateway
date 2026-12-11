@@ -59,7 +59,7 @@ class ExternalCallRecorderTest {
     List<ILoggingEvent> lines =
         loggedBy(ExternalCallRecorder.class, () -> recorder.recordSuccess(SEND, Duration.ofMillis(2)));
 
-    ILoggingEvent line = assertOneLine(lines, Level.INFO, "External call completed");
+    ILoggingEvent line = assertOneLine(lines, Level.INFO, "External call succeeded");
     assertThat(keyValues(line))
         .isEqualTo(
             Map.of(
@@ -79,7 +79,7 @@ class ExternalCallRecorderTest {
             ExternalCallRecorder.class,
             () -> recorder.recordFailure(SEND, Duration.ofMillis(4), cause));
 
-    ILoggingEvent line = assertOneLine(lines, Level.WARN, "External call completed");
+    ILoggingEvent line = assertOneLine(lines, Level.WARN, "External call failed");
     assertThat(keyValues(line))
         .isEqualTo(
             Map.of(
