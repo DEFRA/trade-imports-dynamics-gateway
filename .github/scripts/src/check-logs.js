@@ -34,7 +34,7 @@ const labelOf = (text) => {
 
 const problemsOfLine = (processLine, text) => {
   const droppedPathsThatAreNotProblems = new Set([
-    'event.dataset',
+    'event/dataset',
     'temp_log/logger'
   ])
   const outcomesThatNeedNoCheck = ['health-check', 'audit']
