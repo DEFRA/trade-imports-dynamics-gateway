@@ -305,7 +305,7 @@ class GlobalExceptionHandlerTest {
         assertThat(keyValues(line)).isEmpty();
         JsonNode encoded = asWrittenByEcsEncoder(line);
         assertThat(encoded.path("error.type").asText())
-            .isEqualTo("uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput");
+            .isEqualTo(HttpMessageNotReadableException.class.getName());
         assertThat(encoded.path("error.message").asText())
             .isEqualTo("Exception whose message can quote its input: "
                 + HttpMessageNotReadableException.class.getName());

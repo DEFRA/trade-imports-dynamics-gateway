@@ -216,7 +216,7 @@ class NotificationSqsListenerTest {
         assertThat(discardLine.path("error.type").asText()).isEqualTo(SqsNonRetryableException.class.getName());
         assertThat(discardLine.path("error.message").asText()).isEqualTo("Message body is not valid JSON");
         assertThat(discardLine.path("error.stack_trace").asText())
-            .contains("Caused by: uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput: "
+            .contains("Caused by: com.fasterxml.jackson.core.JsonParseException: "
                 + "Exception whose message can quote its input: com.fasterxml.jackson.core.JsonParseException");
         assertThat(discardLine.toString()).doesNotContain("Alice").doesNotContain("High Street");
     }
