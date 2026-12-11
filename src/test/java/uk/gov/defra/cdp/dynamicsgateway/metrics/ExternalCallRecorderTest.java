@@ -2,13 +2,14 @@ package uk.gov.defra.cdp.dynamicsgateway.metrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertCause;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFields;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.durationCount;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.failureTotal;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.recordedCallCount;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.timedFailureLineFields;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.totalDurationMillis;
 
 import ch.qos.logback.classic.Level;
@@ -71,7 +72,7 @@ class ExternalCallRecorderTest {
   }
 
   @Test
-  void recordFailure_shouldLogOneWarnLineWithTheEventFieldsAndTheThrowableAsItsCause() {
+  void recordFailure_shouldLogOneWarnLineWithTheCausesClassAndMessageAndNoStackTrace() {
     IllegalStateException cause = new IllegalStateException("The sender is disposed");
 
     List<ILoggingEvent> lines =
@@ -79,15 +80,31 @@ class ExternalCallRecorderTest {
             ExternalCallRecorder.class,
             () -> recorder.recordFailure(SEND, Duration.ofMillis(4), cause));
 
-    ILoggingEvent line = assertOneLine(lines, Level.WARN, "External call failed");
-    assertThat(keyValues(line))
-        .isEqualTo(
-            Map.of(
-                "event.category", "external-call",
-                "event.action", "azure-service-bus/send-message",
-                "event.outcome", "failure",
-                "event.duration", 4_000_000L));
-    assertCause(line, IllegalStateException.class, "The sender is disposed");
+    assertOneLineWithFields(
+        lines,
+        Level.WARN,
+        "External call failed",
+        timedFailureLineFields("azure-service-bus/send-message", Duration.ofMillis(4), cause));
+  }
+
+  @Test
+  void recordFailure_shouldLeaveOutTheErrorMessage_whenTheCauseHasNone() {
+    List<ILoggingEvent> lines =
+        loggedBy(
+            ExternalCallRecorder.class,
+            () ->
+                recorder.recordFailure(SEND, Duration.ofMillis(4), new IllegalStateException()));
+
+    assertOneLineWithFields(
+        lines,
+        Level.WARN,
+        "External call failed",
+        Map.of(
+            "event.category", "external-call",
+            "event.action", "azure-service-bus/send-message",
+            "event.outcome", "failure",
+            "event.duration", 4_000_000L,
+            "error.type", "java.lang.IllegalStateException"));
   }
 
   @Test

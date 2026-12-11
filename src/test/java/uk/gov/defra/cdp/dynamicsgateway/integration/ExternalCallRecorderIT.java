@@ -41,7 +41,7 @@ class ExternalCallRecorderIT extends IntegrationBase {
   }
 
   @Test
-  void theConsoleWritesAFailedSendLineWithTheCauseAsErrorTypeMessageAndStackTrace() {
+  void theConsoleWritesAFailedSendLineWithTheCauseAsErrorTypeAndMessage() {
     doThrow(new IllegalStateException("sender disposed"))
         .when(senderClient)
         .sendMessage(any(ServiceBusMessage.class));
@@ -56,7 +56,7 @@ class ExternalCallRecorderIT extends IntegrationBase {
     assertThat(failedSend.path("event").path("outcome").asText()).isEqualTo("failure");
     assertThat(failedSend.path("error.type").asText()).isEqualTo("java.lang.IllegalStateException");
     assertThat(failedSend.path("error.message").asText()).isEqualTo("sender disposed");
-    assertThat(failedSend.path("error.stack_trace").asText()).contains("IllegalStateException");
+    assertThat(failedSend.has("error.stack_trace")).isFalse();
     assertThat(failedSend.has("event.category")).isFalse();
   }
 
