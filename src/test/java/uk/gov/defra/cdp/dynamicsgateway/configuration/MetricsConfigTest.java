@@ -116,7 +116,8 @@ class MetricsConfigTest {
 
           assertThat(events)
               .extracting(ILoggingEvent::getFormattedMessage)
-              .containsExactly("Not publishing metrics to CloudWatch: aws.emf.enabled is not true");        });
+              .containsExactly("Not publishing metrics to CloudWatch: aws.emf.enabled is not true");
+        });
   }
 
   @Test
