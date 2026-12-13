@@ -99,10 +99,13 @@ describe('checkLogs', () => {
     }
   })
 
-  test('Should report keys "a" and "a" as a repeated key', () => {
+  test('Should report a repeated top-level key together with the field CDP drops from the line', () => {
     const { problems } = checkOne('{"message":"Request received","a":1,"a":2}')
 
-    assert.ok(problems.includes('unit.log:1 "Request received": repeated key a'))
+    assert.deepEqual(problems, [
+      'unit.log:1 "Request received": dropped a',
+      'unit.log:1 "Request received": repeated key a'
+    ])
   })
 
   test('Should report a key written two ways as a repeated key', () => {
@@ -110,7 +113,10 @@ describe('checkLogs', () => {
       '{"message":"Request received","a":1,"\\u0061":2}'
     )
 
-    assert.ok(problems.includes('unit.log:1 "Request received": repeated key a'))
+    assert.deepEqual(problems, [
+      'unit.log:1 "Request received": dropped a',
+      'unit.log:1 "Request received": repeated key a'
+    ])
   })
 
   test('Should find no problem in a health check line', () => {
