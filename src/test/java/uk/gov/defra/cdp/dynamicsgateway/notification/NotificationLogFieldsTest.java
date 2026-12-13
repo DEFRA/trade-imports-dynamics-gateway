@@ -15,30 +15,23 @@ class NotificationLogFieldsTest {
   private static final Logger LOG = LoggerFactory.getLogger(NotificationLogFieldsTest.class);
 
   @Test
-  void withNotification_shouldPutTheBareReferenceInEventReference_andTheNamedValuesInTenantMessage() {
+  void withNotification_shouldPutTheBareReferenceInEventReference() {
     ILoggingEvent line =
         loggedBy(
                 NotificationLogFieldsTest.class,
                 () ->
                     NotificationLogFields.withNotification(
                             LOG.atInfo(),
-                            "Imports.Notification.GBN-AG.CHEDA.GB.2026.1234567",
-                            "messageId",
-                            "m-1",
-                            "receiveCount",
-                            2)
+                            "Imports.Notification.GBN-AG.CHEDA.GB.2026.1234567")
                         .log("Received"))
             .getFirst();
 
     assertThat(keyValues(line))
-        .isEqualTo(
-            Map.of(
-                "event.reference", "CHEDA.GB.2026.1234567",
-                "tenant.message", "messageId m-1, receiveCount 2"));
+        .isEqualTo(Map.of("event.reference", "CHEDA.GB.2026.1234567"));
   }
 
   @Test
-  void withNotification_shouldAddNoField_whenThereIsNoAggregateIdAndNoNamedValue() {
+  void withNotification_shouldAddNoField_whenThereIsNoAggregateId() {
     ILoggingEvent line =
         loggedBy(
                 NotificationLogFieldsTest.class,

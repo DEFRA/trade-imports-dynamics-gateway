@@ -11,6 +11,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.Message;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsNonRetryableException;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsRetryableException;
+import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
+import uk.gov.defra.cdp.dynamicsgateway.logging.NamedValuesText;
 
 @Slf4j
 public class NotificationErrorHandler implements ErrorHandler<Object> {
@@ -34,14 +36,18 @@ public class NotificationErrorHandler implements ErrorHandler<Object> {
         Throwable classified = findClassifiedCause(t);
         if (classified instanceof SqsRetryableException retryableException) {
             retryCounter.increment();
-            withNotification(log.atWarn(), aggregateIdOf(message), "sqsMessageId", sqsMessageIdOf(message))
+            LogFields.withTenantMessage(
+                    withNotification(log.atWarn(), aggregateIdOf(message)),
+                    NamedValuesText.of("sqsMessageId", sqsMessageIdOf(message)))
                 .setCause(classified)
                 .log("Retryable error, message left for retry");
             throw retryableException;
         }
 
         discardedCounter.increment();
-        withNotification(log.atError(), aggregateIdOf(message), "sqsMessageId", sqsMessageIdOf(message))
+        LogFields.withTenantMessage(
+                withNotification(log.atError(), aggregateIdOf(message)),
+                NamedValuesText.of("sqsMessageId", sqsMessageIdOf(message)))
             .setCause(t)
             .log("Non-retryable error, message will be deleted");
     }

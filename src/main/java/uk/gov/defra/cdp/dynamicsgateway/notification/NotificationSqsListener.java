@@ -21,6 +21,8 @@ import org.springframework.stereotype.Component;
 import uk.gov.defra.cdp.dynamicsgateway.events.QueueMessageSender;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsNonRetryableException;
 import uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput;
+import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
+import uk.gov.defra.cdp.dynamicsgateway.logging.NamedValuesText;
 import uk.gov.defra.cdp.dynamicsgateway.notification.outbox.OutboxEvent;
 
 /**
@@ -93,10 +95,12 @@ public class NotificationSqsListener {
             @Header(name = SqsHeaders.MessageSystemAttributes.SQS_APPROXIMATE_RECEIVE_COUNT,
                 required = false) String receiveCount) {
 
-        withNotification(log.atInfo(), aggregateId,
-                "deduplicationId", deduplicationId,
-                "receiveCount", receiveCount,
-                "bodyLength", body != null ? body.length() : 0)
+        LogFields.withTenantMessage(
+                withNotification(log.atInfo(), aggregateId),
+                NamedValuesText.of(
+                    "deduplicationId", deduplicationId,
+                    "receiveCount", receiveCount,
+                    "bodyLength", body != null ? body.length() : 0))
             .log("Received notification event from SQS");
 
         if (aggregateId == null || aggregateId.isBlank()) {
@@ -117,7 +121,9 @@ public class NotificationSqsListener {
 
         String eventType = parsedBody.path("eventType").asText();
         if (!EXTERNAL_EVENT_TYPES.contains(eventType)) {
-            withNotification(log.atInfo(), aggregateId, "eventType", eventType)
+            LogFields.withTenantMessage(
+                    withNotification(log.atInfo(), aggregateId),
+                    NamedValuesText.of("eventType", eventType))
                 .log("Dropping non-external event type");
             return;
         }
@@ -147,9 +153,11 @@ public class NotificationSqsListener {
         try {
             publish(stream, outboxEvent, aggregateId, asbMessageId);
         } catch (RuntimeException e) {
-            withNotification(log.atError(), aggregateId,
-                    "schemaVersion", stream.schemaVersion(),
-                    "asbMessageId", asbMessageId)
+            LogFields.withTenantMessage(
+                    withNotification(log.atError(), aggregateId),
+                    NamedValuesText.of(
+                        "schemaVersion", stream.schemaVersion(),
+                        "asbMessageId", asbMessageId))
                 .setCause(e)
                 .log("Failed to map or publish PIMS payload; v0.1.0 already forwarded, "
                     + "message not retried for this failure");
