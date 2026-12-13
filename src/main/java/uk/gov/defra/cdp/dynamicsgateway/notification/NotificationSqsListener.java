@@ -1,5 +1,6 @@
 package uk.gov.defra.cdp.dynamicsgateway.notification;
 
+import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.ASB_MESSAGE_ID;
 import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.withNotification;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -157,7 +158,7 @@ public class NotificationSqsListener {
                     withNotification(log.atError(), aggregateId),
                     NamedValuesText.of(
                         "schemaVersion", stream.schemaVersion(),
-                        "asbMessageId", asbMessageId))
+                        ASB_MESSAGE_ID, asbMessageId))
                 .setCause(e)
                 .log("Failed to map or publish PIMS payload; v0.1.0 already forwarded, "
                     + "message not retried for this failure");

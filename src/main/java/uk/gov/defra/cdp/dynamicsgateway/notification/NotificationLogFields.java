@@ -6,6 +6,8 @@ import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
 /** The log fields a line about one notification carries. */
 public final class NotificationLogFields {
 
+  public static final String ASB_MESSAGE_ID = "asbMessageId";
+
   private NotificationLogFields() {}
 
   /**

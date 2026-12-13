@@ -1,5 +1,6 @@
 package uk.gov.defra.cdp.dynamicsgateway.events;
 
+import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.ASB_MESSAGE_ID;
 import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.withNotification;
 
 import com.azure.messaging.servicebus.ServiceBusException;
@@ -29,8 +30,6 @@ import uk.gov.defra.cdp.dynamicsgateway.metrics.ExternalCallRecorder;
 @Service
 @RequiredArgsConstructor
 public class QueueMessageSender {
-
-    private static final String ASB_MESSAGE_ID_FIELD = "asbMessageId";
 
     private final ServiceBusSenderClient senderClient;
     private final ExternalCallRecorder externalCallRecorder;
@@ -73,21 +72,21 @@ public class QueueMessageSender {
                 ExternalCall.SERVICE_BUS_SEND_MESSAGE, () -> senderClient.sendMessage(message));
             LogFields.withTenantMessage(
                     withNotification(log.atInfo(), aggregateId),
-                    NamedValuesText.of(ASB_MESSAGE_ID_FIELD, resolvedMessageId))
+                    NamedValuesText.of(ASB_MESSAGE_ID, resolvedMessageId))
                 .log("Event forwarded to Azure Service Bus");
         } catch (ServiceBusException e) {
             classifyAndThrow(e, resolvedMessageId, aggregateId);
         } catch (IllegalStateException e) {
             LogFields.withTenantMessage(
                     withNotification(log.atWarn(), aggregateId),
-                    NamedValuesText.of(ASB_MESSAGE_ID_FIELD, resolvedMessageId))
+                    NamedValuesText.of(ASB_MESSAGE_ID, resolvedMessageId))
                 .setCause(e)
                 .log("ASB sender in illegal state, retryable");
             throw new SqsRetryableException("ASB sender disposed", e);
         } catch (Exception e) {
             LogFields.withTenantMessage(
                     withNotification(log.atWarn(), aggregateId),
-                    NamedValuesText.of(ASB_MESSAGE_ID_FIELD, resolvedMessageId))
+                    NamedValuesText.of(ASB_MESSAGE_ID, resolvedMessageId))
                 .setCause(e)
                 .log("Unexpected error sending to ASB, non-retryable");
             throw new SqsNonRetryableException("Unexpected ASB send failure", e);
@@ -98,7 +97,7 @@ public class QueueMessageSender {
         if (e.isTransient()) {
             LogFields.withTenantMessage(
                     withNotification(log.atWarn(), aggregateId),
-                    NamedValuesText.of(ASB_MESSAGE_ID_FIELD, asbMessageId))
+                    NamedValuesText.of(ASB_MESSAGE_ID, asbMessageId))
                 .addKeyValue(LogFields.EVENT_REASON, String.valueOf(e.getReason()))
                 .setCause(e)
                 .log("Transient ASB error, retryable");
@@ -106,7 +105,7 @@ public class QueueMessageSender {
         }
         LogFields.withTenantMessage(
                 withNotification(log.atWarn(), aggregateId),
-                NamedValuesText.of(ASB_MESSAGE_ID_FIELD, asbMessageId))
+                NamedValuesText.of(ASB_MESSAGE_ID, asbMessageId))
             .addKeyValue(LogFields.EVENT_REASON, String.valueOf(e.getReason()))
             .setCause(e)
             .log("Non-transient ASB error, non-retryable");
