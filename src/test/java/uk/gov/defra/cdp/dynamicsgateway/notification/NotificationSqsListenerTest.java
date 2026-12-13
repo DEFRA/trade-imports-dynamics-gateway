@@ -302,11 +302,12 @@ class NotificationSqsListenerTest {
             .findFirst()
             .orElseThrow();
         assertThat(failure.getFormattedMessage()).isEqualTo(
-            "Failed to map or publish PIMS payload; v0.1.0 already forwarded, "
+            "Failed to map or publish PIMS payload; required version already forwarded, "
                 + "message not retried for this failure");
         assertThat(keyValues(failure)).isEqualTo(Map.of(
             "event.reference", REFERENCE,
-            "tenant.message", "schemaVersion 0.3.0, asbMessageId " + DEDUP_ID));
+            "tenant.message",
+            "schemaVersion 0.3.0, asbMessageId " + DEDUP_ID + ", forwardedSchemaVersion 0.1.0"));
         assertThat(failure.getThrowableProxy().getClassName()).isEqualTo(IllegalStateException.class.getName());
     }
 

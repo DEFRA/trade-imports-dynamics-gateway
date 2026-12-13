@@ -158,9 +158,10 @@ public class NotificationSqsListener {
                     withNotification(log.atError(), aggregateId),
                     NamedValuesText.of(
                         "schemaVersion", stream.schemaVersion(),
-                        ASB_MESSAGE_ID, asbMessageId))
+                        ASB_MESSAGE_ID, asbMessageId,
+                        "forwardedSchemaVersion", requiredStream.schemaVersion()))
                 .setCause(e)
-                .log("Failed to map or publish PIMS payload; v0.1.0 already forwarded, "
+                .log("Failed to map or publish PIMS payload; required version already forwarded, "
                     + "message not retried for this failure");
         }
     }
