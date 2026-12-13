@@ -47,7 +47,7 @@ Logs go to stdout as ECS JSON through `EcsEventEncoder`, and CDP keeps only the 
 
 - `event.*` (`event.reference`, `event.reason`, `event.category`, `event.action`, `event.outcome`, `event.duration`), `trace.id`, `user.id`, `http.request.method`, `http.response.status_code` and `url.path` are written nested.
 - `tenant.message` carries the other values as text, such as `asbMessageId evt-1`, built by `NamedValuesText`. The Service Bus failure reason goes in `event.reason`. `asbMessageId` names the Service Bus message id and `sqsMessageId` the SQS message id.
-- A transient Service Bus failure, a disposed sender and a non-transient failure (Service Bus refusing the message) are logged at warn, and an unexpected send failure at error. The discard line that follows a non-retryable failure stays at error, so an alert on deleted messages still fires.
+- A transient Service Bus failure, a disposed sender, a non-transient failure (Service Bus refusing the message) and an unexpected send failure are logged at warn. The discard line that follows a non-retryable failure stays at error, so an alert on deleted messages still fires.
 - A failure is logged with the throwable as the cause, so CDP gets `error.type`, `error.message` and `error.stack_trace`. A message is a fixed string with no value in it.
 - A throwable whose message can quote the caller's input, such as a JSON parse failure on a notification body, is logged through `ExceptionWithoutInput`, which keeps the class and the stack but not the text.
 

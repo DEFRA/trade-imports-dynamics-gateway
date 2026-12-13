@@ -138,7 +138,7 @@ class QueueMessageSenderTest {
     }
 
     @Test
-    void publish_shouldLogOneErrorLineWithTheCause_whenTheFailureIsUnexpected() {
+    void publish_shouldLogOneWarnLineWithTheCause_whenTheFailureIsUnexpected() {
         doThrow(new NullPointerException("null message")).when(senderClient).sendMessage(any());
 
         List<ILoggingEvent> lines = loggedBy(QueueMessageSender.class, () ->
@@ -147,7 +147,7 @@ class QueueMessageSenderTest {
 
         assertOneLineWithFieldsAndCause(
             lines,
-            Level.ERROR,
+            Level.WARN,
             "Unexpected error sending to ASB, non-retryable",
             Map.of(
                 "event.reference", "GBN-AG-26-001",

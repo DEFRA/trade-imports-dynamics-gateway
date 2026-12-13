@@ -80,7 +80,7 @@ public class QueueMessageSender {
                 .log("ASB sender in illegal state, retryable");
             throw new SqsRetryableException("ASB sender disposed", e);
         } catch (Exception e) {
-            withNotification(log.atError(), aggregateId, ASB_MESSAGE_ID_FIELD, resolvedMessageId)
+            withNotification(log.atWarn(), aggregateId, ASB_MESSAGE_ID_FIELD, resolvedMessageId)
                 .setCause(e)
                 .log("Unexpected error sending to ASB, non-retryable");
             throw new SqsNonRetryableException("Unexpected ASB send failure", e);
