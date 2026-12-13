@@ -2,7 +2,9 @@ package uk.gov.defra.cdp.dynamicsgateway.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.asWrittenByEcsEncoder;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFieldsAndCause;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertLogsStandInFor;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
 import ch.qos.logback.classic.Level;
@@ -19,7 +21,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput;
 
 class EventEnvelopeTest {
 
@@ -106,16 +107,14 @@ class EventEnvelopeTest {
             () -> EventEnvelope.eventId(
                 objectMapper, "Alice Example, 1 High Street", AGGREGATE_ID, DEDUPLICATION_ID));
 
-        ILoggingEvent line = assertOneLineWithFieldsAndCause(
-            lines,
-            Level.WARN,
-            "Could not parse body to read eventId",
-            Map.of(
-                "event.reference", "GBN-AG-26-001",
-                "tenant.message", "deduplicationId " + DEDUPLICATION_ID),
-            ExceptionWithoutInput.class,
-            "Exception whose message can quote its input: "
-                + JsonParseException.class.getName());
+        ILoggingEvent line =
+            assertOneLine(lines, Level.WARN, "Could not parse body to read eventId");
+        assertThat(keyValues(line))
+            .isEqualTo(
+                Map.of(
+                    "event.reference", "GBN-AG-26-001",
+                    "tenant.message", "deduplicationId " + DEDUPLICATION_ID));
+        assertLogsStandInFor(line, JsonParseException.class);
         assertThat(asWrittenByEcsEncoder(line).toString()).doesNotContain("Alice").doesNotContain("High Street");
     }
 }

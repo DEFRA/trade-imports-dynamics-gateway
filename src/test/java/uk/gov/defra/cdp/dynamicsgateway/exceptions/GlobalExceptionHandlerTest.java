@@ -2,7 +2,8 @@ package uk.gov.defra.cdp.dynamicsgateway.exceptions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFieldsAndCause;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertLogsStandInFor;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.asWrittenByEcsEncoder;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
@@ -10,7 +11,6 @@ import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.fasterxml.jackson.core.JsonParseException;
-import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
 import java.util.List;
@@ -304,21 +304,10 @@ class GlobalExceptionHandlerTest {
 
         List<ILoggingEvent> lines = loggedBy(GlobalExceptionHandler.class, () -> handler.handleUnreadableBody(ex));
 
-        ILoggingEvent line = assertOneLineWithFieldsAndCause(
-            lines,
-            Level.WARN,
-            "Rejected request, unreadable body",
-            Map.of(),
-            ExceptionWithoutInput.class,
-            "Exception whose message can quote its input: "
-                + HttpMessageNotReadableException.class.getName());
-        JsonNode encoded = asWrittenByEcsEncoder(line);
-        assertThat(encoded.path("error.type").asText())
-            .isEqualTo(HttpMessageNotReadableException.class.getName());
-        assertThat(encoded.path("error.message").asText())
-            .isEqualTo("Exception whose message can quote its input: "
-                + HttpMessageNotReadableException.class.getName());
-        assertThat(encoded.toString()).doesNotContain("Alice");
+        ILoggingEvent line = assertOneLine(lines, Level.WARN, "Rejected request, unreadable body");
+        assertThat(keyValues(line)).isEmpty();
+        assertLogsStandInFor(line, HttpMessageNotReadableException.class);
+        assertThat(asWrittenByEcsEncoder(line).toString()).doesNotContain("Alice");
     }
 
     @Test
@@ -371,15 +360,13 @@ class GlobalExceptionHandlerTest {
         exception.getBindingResult().addError(
             new FieldError("body", "origin", "rejected-origin-value", false, null, null, "must not be null"));
 
-        ILoggingEvent line = assertOneLineWithFieldsAndCause(
+        ILoggingEvent line = assertOneLine(
             loggedBy(GlobalExceptionHandler.class, () -> handler.handleInvalidBody(exception)),
             Level.WARN,
-            "Rejected request, invalid body",
-            Map.of(),
-            ExceptionWithoutInput.class,
-            "Exception whose message can quote its input: "
-                + MethodArgumentNotValidException.class.getName());
+            "Rejected request, invalid body");
 
+        assertThat(keyValues(line)).isEmpty();
+        assertLogsStandInFor(line, MethodArgumentNotValidException.class);
         assertThat(asWrittenByEcsEncoder(line).toString()).doesNotContain("rejected-origin-value");
     }
 

@@ -1,7 +1,7 @@
 package uk.gov.defra.cdp.dynamicsgateway.configuration;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertCause;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertLogsStandInFor;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.asWrittenByEcsEncoder;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
@@ -18,7 +18,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
-import uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput;
 
 class ProxyConfigTest {
 
@@ -94,9 +93,7 @@ class ProxyConfigTest {
         ILoggingEvent line = assertOneLine(events, Level.ERROR, "Failed to parse HTTP_PROXY");
         assertThat(keyValues(line))
             .isEqualTo(Map.of("tenant.message", "proxy http://***@proxy example:3128"));
-        assertCause(line, ExceptionWithoutInput.class,
-            "Exception whose message can quote its input: java.lang.IllegalArgumentException");
-        assertThat(line.getThrowableProxy().getCause()).isNull();
+        assertLogsStandInFor(line, IllegalArgumentException.class);
     }
 
     @Test
