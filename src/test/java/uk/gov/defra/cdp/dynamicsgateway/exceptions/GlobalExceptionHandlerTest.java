@@ -337,20 +337,32 @@ class GlobalExceptionHandlerTest {
         });
 
         assertThat(lines)
-            .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
+            .extracting(
+                ILoggingEvent::getLevel,
+                ILoggingEvent::getFormattedMessage,
+                line -> line.getThrowableProxy().getClassName(),
+                line -> line.getThrowableProxy().getMessage())
             .containsExactly(
-                tuple(Level.WARN, "Rejected request, invalid argument"),
-                tuple(Level.WARN, "Rejected request, constraint violation"),
-                tuple(Level.WARN, "Rejected request, invalid body"),
-                tuple(Level.ERROR, "Retryable upstream error"),
-                tuple(Level.ERROR, "Non-retryable upstream error"),
-                tuple(Level.ERROR, "Upstream SQS error"),
-                tuple(Level.WARN, "Unsupported media type"),
-                tuple(Level.ERROR, "Unexpected error"));
-        assertThat(lines).allSatisfy(line -> {
-            assertThat(keyValues(line)).isEmpty();
-            assertThat(line.getThrowableProxy()).isNotNull();
-        });
+                tuple(Level.WARN, "Rejected request, invalid argument",
+                    IllegalArgumentException.class.getName(), "aggregateId is required"),
+                tuple(Level.WARN, "Rejected request, constraint violation",
+                    ConstraintViolationException.class.getName(), "limit: too big"),
+                tuple(Level.WARN, "Rejected request, invalid body",
+                    ExceptionWithoutInput.class.getName(),
+                    "Exception whose message can quote its input: "
+                        + MethodArgumentNotValidException.class.getName()),
+                tuple(Level.ERROR, "Retryable upstream error",
+                    SqsRetryableException.class.getName(), "ASB timeout"),
+                tuple(Level.ERROR, "Non-retryable upstream error",
+                    SqsNonRetryableException.class.getName(), "message too large"),
+                tuple(Level.ERROR, "Upstream SQS error",
+                    SqsException.class.getName(), "Queue does not exist"),
+                tuple(Level.WARN, "Unsupported media type",
+                    HttpMediaTypeNotSupportedException.class.getName(),
+                    "Content-Type 'text/plain' is not supported"),
+                tuple(Level.ERROR, "Unexpected error",
+                    RuntimeException.class.getName(), "something went wrong"));
+        assertThat(lines).allSatisfy(line -> assertThat(keyValues(line)).isEmpty());
     }
 
     @Test
