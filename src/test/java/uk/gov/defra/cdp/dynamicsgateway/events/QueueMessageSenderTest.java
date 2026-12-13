@@ -91,7 +91,7 @@ class QueueMessageSenderTest {
             "Transient ASB error, retryable",
             Map.of(
                 "event.reference", "GBN-AG-26-001",
-                "event.reason", String.valueOf(transientEx.getReason()),
+                "event.reason", "GENERAL_ERROR",
                 "tenant.message", "asbMessageId event-123"),
             ServiceBusException.class,
             transientEx.getMessage());
@@ -112,7 +112,7 @@ class QueueMessageSenderTest {
             "Non-transient ASB error, non-retryable",
             Map.of(
                 "event.reference", "GBN-AG-26-001",
-                "event.reason", String.valueOf(nonTransientEx.getReason()),
+                "event.reason", "GENERAL_ERROR",
                 "tenant.message", "asbMessageId event-123"),
             ServiceBusException.class,
             nonTransientEx.getMessage());
