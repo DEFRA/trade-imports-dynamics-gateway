@@ -50,10 +50,7 @@ public class AwsConfig {
                 .apiCallTimeout(Duration.ofSeconds(30))
                 .addExecutionInterceptor(sqsCallRecorder));
         if (hasEndpointOverride()) {
-            LogFields.withTenantMessage(
-                    log.atInfo(), NamedValuesText.of("endpoint", appAwsConfig.endpointOverride()))
-                .log("Using SQS endpoint override");
-            builder.endpointOverride(URI.create(appAwsConfig.endpointOverride()));
+            builder.endpointOverride(loggedEndpointOverride("Using SQS endpoint override"));
         }
         return builder.build();
     }
@@ -113,12 +110,16 @@ public class AwsConfig {
         if (!hasEndpointOverride()) {
             return;
         }
-        LogFields.withTenantMessage(
-                log.atInfo(), NamedValuesText.of("endpoint", appAwsConfig.endpointOverride()))
-            .log("Using S3 endpoint override");
-        builder.endpointOverride(URI.create(appAwsConfig.endpointOverride()))
+        builder.endpointOverride(loggedEndpointOverride("Using S3 endpoint override"))
             .serviceConfiguration(S3Configuration.builder()
                 .pathStyleAccessEnabled(true)
                 .build());
+    }
+
+    private URI loggedEndpointOverride(String message) {
+        LogFields.withTenantMessage(
+                log.atInfo(), NamedValuesText.of("endpoint", appAwsConfig.endpointOverride()))
+            .log(message);
+        return URI.create(appAwsConfig.endpointOverride());
     }
 }
