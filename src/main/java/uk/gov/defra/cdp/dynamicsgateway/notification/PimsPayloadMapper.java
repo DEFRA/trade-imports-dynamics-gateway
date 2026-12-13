@@ -49,8 +49,7 @@ class PimsPayloadMapper {
             return objectMapper.writeValueAsString(pimsEvent);
         } catch (JsonProcessingException e) {
             throw new SqsNonRetryableException(
-                "Failed to map body to " + pimsEvent.getClass().getSimpleName(),
-                ExceptionWithoutInput.standingInFor(e));
+                "Failed to write PIMS payload as JSON", ExceptionWithoutInput.standingInFor(e));
         }
     }
 }
