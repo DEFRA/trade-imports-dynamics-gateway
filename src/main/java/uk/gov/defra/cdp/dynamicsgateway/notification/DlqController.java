@@ -67,8 +67,8 @@ public class DlqController {
     @Timed("controller.dlqReplayAll.time")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public void replayAll(
-            @RequestHeader(value = "User-Id", required = false, defaultValue = "unknown") String userId) {
-        log.atInfo().addKeyValue(LogFields.USER_ID, userId).log("DLQ replay-all requested");
+            @RequestHeader(value = "User-Id", required = false) String userId) {
+        LogFields.withUserId(log.atInfo(), userId).log("DLQ replay-all requested");
         dlqService.replayAll();
     }
 
@@ -80,8 +80,8 @@ public class DlqController {
     @Timed("controller.dlqDeleteAll.time")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public void deleteAll(
-            @RequestHeader(value = "User-Id", required = false, defaultValue = "unknown") String userId) {
-        log.atInfo().addKeyValue(LogFields.USER_ID, userId).log("DLQ delete-all requested");
+            @RequestHeader(value = "User-Id", required = false) String userId) {
+        LogFields.withUserId(log.atInfo(), userId).log("DLQ delete-all requested");
         dlqService.deleteAll();
     }
 }

@@ -174,13 +174,13 @@ class DlqControllerTest {
     }
 
     @Test
-    void replayAll_logsUnknownInUserId_whenNoUserIdHeaderIsSent() throws Exception {
+    void replayAll_logsNoUserId_whenNoUserIdHeaderIsSent() throws Exception {
         List<ILoggingEvent> lines = CapturedLogs.loggedBy(DlqController.class, () ->
             mockMvc.perform(post(REPLAY_ALL_PATH))
                 .andExpect(status().isAccepted()));
 
         CapturedLogs.assertOneLineWithFields(
-            lines, Level.INFO, "DLQ replay-all requested", Map.of("user.id", "unknown"));
+            lines, Level.INFO, "DLQ replay-all requested", Map.of());
     }
 
     @Test
@@ -218,13 +218,13 @@ class DlqControllerTest {
     }
 
     @Test
-    void deleteAll_logsUnknownInUserId_whenNoUserIdHeaderIsSent() throws Exception {
+    void deleteAll_logsNoUserId_whenNoUserIdHeaderIsSent() throws Exception {
         List<ILoggingEvent> lines = CapturedLogs.loggedBy(DlqController.class, () ->
             mockMvc.perform(post(DELETE_ALL_PATH))
                 .andExpect(status().isAccepted()));
 
         CapturedLogs.assertOneLineWithFields(
-            lines, Level.INFO, "DLQ delete-all requested", Map.of("user.id", "unknown"));
+            lines, Level.INFO, "DLQ delete-all requested", Map.of());
     }
 
     @Test
