@@ -23,7 +23,7 @@ const repeatedTopLevelKeysOf = (text) => {
   return keys.filter((key, index) => keys.indexOf(key) !== index)
 }
 
-const labelOf = (text) => {
+const lineLabelOf = (text) => {
   try {
     const { message } = JSON.parse(text)
     return typeof message === 'string' ? message : text
@@ -58,8 +58,19 @@ const problemsOfLine = (processLine, text) => {
   ]
 }
 
+const checkedLinesOf = ({ source, lines }) =>
+  lines
+    .map((text, index) => ({ source, number: index + 1, text }))
+    .filter(({ text }) => text.startsWith('{'))
+
+const reportedProblemsOf = (processLine, { source, number, text }) =>
+  problemsOfLine(processLine, text).map(
+    (problem) => `${source}:${number} "${lineLabelOf(text)}": ${problem}`
+  )
+
 /**
- * Runs each line through CDP's log pipeline.
+ * Runs each line that starts with `{` through CDP's log pipeline. A line that
+ * does not start with `{` is not checked and is not counted.
  *
  * @param {Array<{ source: string, lines: string[] }>} files - the log files
  *   to check, each with the source it is reported under
@@ -70,18 +81,11 @@ const problemsOfLine = (processLine, text) => {
  */
 export const checkLogs = (files, service) => {
   const processLine = createPipeline(service)
-  let checked = 0
-  const problems = []
-  for (const { source, lines } of files) {
-    lines.forEach((text, index) => {
-      if (!text.startsWith('{')) {
-        return
-      }
-      checked += 1
-      for (const problem of problemsOfLine(processLine, text)) {
-        problems.push(`${source}:${index + 1} "${labelOf(text)}": ${problem}`)
-      }
-    })
+  const checkedLines = files.flatMap(checkedLinesOf)
+  return {
+    checked: checkedLines.length,
+    problems: checkedLines.flatMap((line) =>
+      reportedProblemsOf(processLine, line)
+    )
   }
-  return { checked, problems }
 }
