@@ -26,8 +26,9 @@ import uk.gov.defra.cdp.dynamicsgateway.metrics.EmfMeterRegistry;
 
 /**
  * The meter registry the application records into: a composite of a cumulative registry and the
- * registry that publishes to CloudWatch when {@code aws.emf.enabled} is true. Also a startup log line saying publishing is off when it is not,
- * and the aspects that record {@code @Timed} and {@code @Counted} methods.
+ * registry that publishes to CloudWatch when {@code aws.emf.enabled} is true. Also a startup log
+ * line saying publishing is off when it is not, and the aspects that record {@code @Timed} and
+ * {@code @Counted} methods.
  */
 @Slf4j
 @Configuration
