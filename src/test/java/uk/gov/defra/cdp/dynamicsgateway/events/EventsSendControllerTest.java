@@ -14,8 +14,6 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.azure.messaging.servicebus.ServiceBusMessage;
 import com.azure.messaging.servicebus.ServiceBusSenderClient;
-import io.micrometer.core.instrument.MeterRegistry;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -29,27 +27,23 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.GlobalExceptionHandler;
-import uk.gov.defra.cdp.dynamicsgateway.metrics.ExternalCallRecorder;
-import uk.gov.defra.cdp.dynamicsgateway.metrics.LastCallOutcomes;
 import uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs;
+import uk.gov.defra.cdp.dynamicsgateway.testsupport.QueueMessageSenders;
 
 @WebMvcTest(EventsSendController.class)
 @Import({
     GlobalExceptionHandler.class,
-    QueueMessageSender.class,
-    ExternalCallRecorder.class,
-    LastCallOutcomes.class,
-    EventsSendControllerTest.MeterRegistryConfiguration.class
+    EventsSendControllerTest.QueueMessageSenderConfiguration.class
 })
 class EventsSendControllerTest {
 
     private static final String AGGREGATE_ID = "Imports.Notification.GBN-AG.GBN-AG-26-001";
 
     @TestConfiguration
-    static class MeterRegistryConfiguration {
+    static class QueueMessageSenderConfiguration {
         @Bean
-        MeterRegistry meterRegistry() {
-            return new SimpleMeterRegistry();
+        QueueMessageSender queueMessageSender(ServiceBusSenderClient senderClient) {
+            return QueueMessageSenders.over(senderClient);
         }
     }
 
