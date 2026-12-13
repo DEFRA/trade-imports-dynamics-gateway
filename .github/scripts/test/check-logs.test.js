@@ -73,7 +73,7 @@ describe('checkLogs', () => {
     assert.equal(checked, 0)
   })
 
-  test('Should count a line that is not valid JSON as checked and report one problem naming its source and line', () => {
+  test('Should report a line that is not valid JSON', () => {
     const { checked, problems } = checkOne('{not json')
 
     assert.equal(checked, 1)
@@ -93,10 +93,9 @@ describe('checkLogs', () => {
 
     const { problems } = checkOne(text)
 
-    assert.ok(problems.length > 0)
-    for (const problem of problems) {
-      assert.ok(problem.startsWith(`unit.log:1 "${text}": `))
-    }
+    assert.deepEqual(problems, [
+      `unit.log:1 "${text}": dropped http.request.method`
+    ])
   })
 
   test('Should report a repeated top-level key together with the field CDP drops from the line', () => {
