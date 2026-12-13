@@ -25,6 +25,7 @@ class EventEnvelopeTest {
 
     private static final String EVENT_ID = "evt-99999999-8888-7777-6666-555555555555";
     private static final String AGGREGATE_ID = "Imports.Notification.GBN-AG.GBN-AG-26-001";
+    private static final String DEDUPLICATION_ID = "dedup-11111111-2222-3333-4444-555555555555";
 
     private ObjectMapper objectMapper;
 
@@ -39,7 +40,8 @@ class EventEnvelopeTest {
         String body = "{\"eventId\":\"" + EVENT_ID + "\",\"aggregateId\":\"" + AGGREGATE_ID + "\"}";
 
         // When
-        Optional<String> result = EventEnvelope.eventId(objectMapper, body);
+        Optional<String> result =
+            EventEnvelope.eventId(objectMapper, body, AGGREGATE_ID, DEDUPLICATION_ID);
 
         // Then
         assertThat(result).contains(EVENT_ID);
@@ -61,7 +63,8 @@ class EventEnvelopeTest {
         })
     void eventId_shouldReturnEmpty_whenBodyHasNoUsableEventId(String body) {
         // When / Then
-        assertThat(EventEnvelope.eventId(objectMapper, body)).isEmpty();
+        assertThat(EventEnvelope.eventId(objectMapper, body, AGGREGATE_ID, DEDUPLICATION_ID))
+            .isEmpty();
     }
 
     @Test
@@ -100,13 +103,16 @@ class EventEnvelopeTest {
     @Test
     void eventId_shouldLogOneWarnLineHoldingNoPartOfTheBody_whenTheBodyIsNotJsonAndHoldsAName() {
         List<ILoggingEvent> lines = loggedBy(EventEnvelope.class,
-            () -> EventEnvelope.eventId(objectMapper, "Alice Example, 1 High Street"));
+            () -> EventEnvelope.eventId(
+                objectMapper, "Alice Example, 1 High Street", AGGREGATE_ID, DEDUPLICATION_ID));
 
         ILoggingEvent line = assertOneLineWithFieldsAndCause(
             lines,
             Level.WARN,
-            "Could not parse body to read eventId, falling back",
-            Map.of(),
+            "Could not parse body to read eventId",
+            Map.of(
+                "event.reference", "GBN-AG-26-001",
+                "tenant.message", "deduplicationId " + DEDUPLICATION_ID),
             ExceptionWithoutInput.class,
             "Exception whose message can quote its input: "
                 + JsonParseException.class.getName());

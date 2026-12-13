@@ -130,8 +130,14 @@ public class DlqService {
     }
 
     private String idOf(Message message) {
-        return EventEnvelope.eventId(objectMapper, message.body())
-            .orElseGet(() -> message.attributes().get(MessageSystemAttributeName.MESSAGE_DEDUPLICATION_ID));
+        String deduplicationId =
+            message.attributes().get(MessageSystemAttributeName.MESSAGE_DEDUPLICATION_ID);
+        return EventEnvelope.eventId(
+                objectMapper,
+                message.body(),
+                message.attributes().get(MessageSystemAttributeName.MESSAGE_GROUP_ID),
+                deduplicationId)
+            .orElse(deduplicationId);
     }
 
     private int receiveCount(Message message) {
