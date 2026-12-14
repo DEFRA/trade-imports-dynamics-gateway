@@ -103,9 +103,11 @@ class EventEnvelopeTest {
 
     @Test
     void eventId_shouldLogOneWarnLineHoldingNoPartOfTheBody_whenTheBodyIsNotJsonAndHoldsAName() {
+        String bodyHoldingAName = "Alice Example, 1 High Street";
+
         List<ILoggingEvent> lines = loggedBy(EventEnvelope.class,
             () -> EventEnvelope.eventId(
-                objectMapper, "Alice Example, 1 High Street", AGGREGATE_ID, DEDUPLICATION_ID));
+                objectMapper, bodyHoldingAName, AGGREGATE_ID, DEDUPLICATION_ID));
 
         ILoggingEvent line =
             assertOneLine(lines, Level.WARN, "Could not parse body to read eventId");
@@ -115,6 +117,9 @@ class EventEnvelopeTest {
                     "event.reference", "GBN-AG-26-001",
                     "tenant.message", "deduplicationId " + DEDUPLICATION_ID));
         assertLogsStandInFor(line, JsonParseException.class);
-        assertThat(asWrittenByEcsEncoder(line).toString()).doesNotContain("Alice").doesNotContain("High Street");
+        assertThat(asWrittenByEcsEncoder(line).toString())
+            .doesNotContain("Alice")
+            .doesNotContain("Example")
+            .doesNotContain("High Street");
     }
 }
