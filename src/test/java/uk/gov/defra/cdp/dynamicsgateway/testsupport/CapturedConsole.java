@@ -42,6 +42,10 @@ public final class CapturedConsole implements AutoCloseable {
     return jsonLines().stream().filter(matches).findFirst();
   }
 
+  public Optional<JsonNode> firstJsonLineWithMessage(String message) {
+    return firstJsonLine(line -> line.path("message").asText().equals(message));
+  }
+
   private String completeLinesWritten() {
     String text = text();
     return text.substring(0, text.lastIndexOf('\n') + 1);

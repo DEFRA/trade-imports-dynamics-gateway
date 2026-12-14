@@ -179,8 +179,7 @@ class NotificationSqsListenerIT extends IntegrationBase {
     }
 
     private static Optional<JsonNode> receiveLine(CapturedConsole console) {
-        return console.firstJsonLine(line ->
-            "Received notification event from SQS".equals(line.path("message").asText()));
+        return console.firstJsonLineWithMessage("Received notification event from SQS");
     }
 
     @Test

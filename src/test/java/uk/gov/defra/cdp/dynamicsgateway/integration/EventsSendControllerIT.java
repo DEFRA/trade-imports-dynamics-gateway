@@ -91,8 +91,7 @@ class EventsSendControllerIT extends IntegrationBase {
 
         // Then
         JsonNode received = console
-            .firstJsonLine(line -> "Received event for forwarding to Azure Service Bus"
-                .equals(line.path("message").asText()))
+            .firstJsonLineWithMessage("Received event for forwarding to Azure Service Bus")
             .orElseThrow(() -> new AssertionError("No console line for the received event"));
         assertThat(received.path("event").path("reference").asText())
             .isEqualTo("GBN-AG-26-EVENTS-SEND-IT");
