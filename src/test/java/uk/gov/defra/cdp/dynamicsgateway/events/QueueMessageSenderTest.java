@@ -39,7 +39,6 @@ import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsRetryableException;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.Dependency;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.ExternalCallRecorder;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.LastCallOutcomes;
-import uk.gov.defra.cdp.dynamicsgateway.testsupport.QueueMessageSenders;
 
 @ExtendWith(MockitoExtension.class)
 class QueueMessageSenderTest {
@@ -58,7 +57,7 @@ class QueueMessageSenderTest {
 
     @BeforeEach
     void setUp() {
-        queueMessageSender = QueueMessageSenders.over(
+        queueMessageSender = new QueueMessageSender(
             senderClient, new ExternalCallRecorder(meterRegistry, lastCallOutcomes, nanoTime::get));
     }
 
