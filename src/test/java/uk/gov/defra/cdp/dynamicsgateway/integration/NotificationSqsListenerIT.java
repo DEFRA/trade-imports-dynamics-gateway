@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -151,7 +152,7 @@ class NotificationSqsListenerIT extends IntegrationBase {
     }
 
     @Test
-    void sqsToAsb_shouldWriteTheReceiveLineWithTheBareReferenceNestedAndNoFlatKeys() {
+    void sqsToAsb_shouldWriteTheReceiveLineWithTheBareReferenceNestedTheReceiveCountAndBodyLengthInTenantMessageAndOnlyTheEcsHeaderKeysFlat() {
         CapturedConsole console = CapturedConsole.captureSystemOut();
         try (console) {
             sendToSqs(notificationJson(AGGREGATE_ID), AGGREGATE_ID);
@@ -166,7 +167,14 @@ class NotificationSqsListenerIT extends IntegrationBase {
             .contains("bodyLength");
         assertThat(receive.has("event.reference")).isFalse();
         assertThat(receive.has("tenant.message")).isFalse();
+        assertThat(fieldNamesOf(receive).filter(name -> name.contains(".")))
+            .containsExactlyInAnyOrder("log.level", "ecs.version", "service.name", "service.version");
         assertThat(receive.toString()).doesNotContain(AGGREGATE_ID);
+    }
+
+    private static Stream<String> fieldNamesOf(JsonNode node) {
+        return node.properties().stream()
+            .flatMap(field -> Stream.concat(Stream.of(field.getKey()), fieldNamesOf(field.getValue())));
     }
 
     private static Optional<JsonNode> receiveLine(CapturedConsole console) {
