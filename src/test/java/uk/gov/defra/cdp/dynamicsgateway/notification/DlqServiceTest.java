@@ -53,13 +53,17 @@ class DlqServiceTest {
         return new DlqService(sqsAsyncClient, DlqSqsStubs.sqsConfig(dlqUrl), objectMapper);
     }
 
-    @Test
-    void list_projectsMessagesToDtosWithApproximateCount() {
-        // Given
+    private void givenTwoMessagesOnDlq(String approximateCount) {
         sqs.stubReceive(sqs.batch(
             sqs.message("dedup-1", "{\"key\":\"a\"}", 3, "rh-1"),
             sqs.message("dedup-2", "{\"key\":\"b\"}", 4, "rh-2")), EMPTY);
-        sqs.stubGetCount("7");
+        sqs.stubGetCount(approximateCount);
+    }
+
+    @Test
+    void list_projectsMessagesToDtosWithApproximateCount() {
+        // Given
+        givenTwoMessagesOnDlq("7");
         sqs.stubChangeVisibilityBatch();
 
         // When
@@ -78,10 +82,7 @@ class DlqServiceTest {
 
     @Test
     void list_logsTheCountInTenantMessage() {
-        sqs.stubReceive(sqs.batch(
-            sqs.message("dedup-1", "{\"key\":\"a\"}", 3, "rh-1"),
-            sqs.message("dedup-2", "{\"key\":\"b\"}", 4, "rh-2")), EMPTY);
-        sqs.stubGetCount("7");
+        givenTwoMessagesOnDlq("7");
         sqs.stubChangeVisibilityBatch();
 
         List<ILoggingEvent> lines = loggedBy(DlqService.class, () -> service(DLQ_URL).list(10));
@@ -183,10 +184,7 @@ class DlqServiceTest {
     @Test
     void list_stillReturnsBrowsedMessages_whenReleaseFails() {
         // Given
-        sqs.stubReceive(sqs.batch(
-            sqs.message("dedup-1", "{\"key\":\"a\"}", 3, "rh-1"),
-            sqs.message("dedup-2", "{\"key\":\"b\"}", 4, "rh-2")), EMPTY);
-        sqs.stubGetCount("2");
+        givenTwoMessagesOnDlq("2");
         // Release is best-effort: a failed changeMessageVisibilityBatch must be swallowed so a
         // non-destructive browse still succeeds and returns what it saw, rather than propagating out.
         when(sqsAsyncClient.changeMessageVisibilityBatch(any(Consumer.class)))
