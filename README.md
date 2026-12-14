@@ -90,7 +90,7 @@ The request body must include an `aggregateId` field, which is used as the ASB `
 | `415 Unsupported Media Type` | Content-Type is not `application/json` |
 | `502 Bad Gateway` | Azure Service Bus send failed |
 
-Each message is assigned a UUID `messageId` which is logged on success for correlation.
+Each message is assigned a UUID message id, logged on success as `asbMessageId` in `tenant.message`.
 
 ### DLQ API
 
