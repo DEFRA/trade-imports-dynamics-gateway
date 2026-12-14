@@ -81,7 +81,7 @@ class DlqServiceTest {
     }
 
     @Test
-    void list_logsTheCountInTenantMessage() {
+    void list_logsTheListedMessageCountInTenantMessage() {
         givenTwoMessagesOnDlq("7");
         sqs.stubChangeVisibilityBatch();
 
