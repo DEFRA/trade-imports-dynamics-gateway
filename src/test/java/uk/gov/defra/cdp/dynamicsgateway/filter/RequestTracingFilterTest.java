@@ -32,18 +32,30 @@ class RequestTracingFilterTest {
     }
 
     @Test
-    void doFilter_shouldHoldTraceMethodAndPathInMdcDuringTheChain_andNothingAfter() throws Exception {
+    void doFilter_shouldHoldTraceMethodAndPathInMdcDuringTheChain() throws Exception {
         MockHttpServletRequest request =
             new MockHttpServletRequest("POST", "/events");
         request.setServerName("gateway.example");
         request.setQueryString("secret=abc");
         request.addHeader(TRACE_HEADER, "trace-abc-123");
-        assertThat(mdcDuringChainFor(request))
+
+        Map<String, String> mdcDuringChain = mdcDuringChainFor(request);
+
+        assertThat(mdcDuringChain)
             .isEqualTo(
                 Map.of(
                     "trace.id", "trace-abc-123",
                     "http.request.method", "POST",
                     "url.path", "/events"));
+    }
+
+    @Test
+    void doFilter_shouldClearTheMdc_afterTheChain() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/events");
+        request.addHeader(TRACE_HEADER, "trace-abc-123");
+
+        filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+
         assertThat(MDC.getCopyOfContextMap()).isNull();
     }
 
@@ -51,7 +63,10 @@ class RequestTracingFilterTest {
     void doFilter_shouldHoldNoTraceId_whenTheHeaderIsBlank() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/notifications");
         request.addHeader(TRACE_HEADER, "   ");
-        assertThat(mdcDuringChainFor(request))
+
+        Map<String, String> mdcDuringChain = mdcDuringChainFor(request);
+
+        assertThat(mdcDuringChain)
             .isEqualTo(Map.of("http.request.method", "GET", "url.path", "/notifications"));
     }
 
