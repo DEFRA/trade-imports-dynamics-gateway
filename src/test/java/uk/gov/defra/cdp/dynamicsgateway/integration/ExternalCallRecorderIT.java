@@ -20,7 +20,7 @@ class ExternalCallRecorderIT extends IntegrationBase {
   @MockitoSpyBean private ServiceBusSenderClient senderClient;
 
   @Test
-  void theConsoleWritesTheSendLineWithTheTraceIdAndANestedEventObject() {
+  void theConsoleWritesTheSendLineWithTheRequestContextAndEventFieldsNested() {
     doNothing().when(senderClient).sendMessage(any(ServiceBusMessage.class));
 
     CapturedConsole console = captureSystemOut();
