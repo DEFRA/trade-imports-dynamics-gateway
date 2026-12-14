@@ -3,16 +3,16 @@ package uk.gov.defra.cdp.dynamicsgateway.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static uk.gov.defra.cdp.dynamicsgateway.notification.OutboxEventFixtures.DEFAULT_REFERENCE;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFieldsAndCause;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.SqsMessages.groupedMessage;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import io.awspring.cloud.sqs.listener.SqsHeaders;
 import java.util.List;
 import java.util.Map;
 import org.springframework.messaging.Message;
-import org.springframework.messaging.support.MessageBuilder;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
@@ -112,7 +112,7 @@ class NotificationErrorHandlerTest {
             Level.WARN,
             "Retryable error, message left for retry",
             Map.of(
-                "event.reference", "GBN-AG-26-001",
+                "event.reference", DEFAULT_REFERENCE,
                 "tenant.message", "sqsMessageId " + msg.getHeaders().getId()),
             SqsRetryableException.class,
             "transient");
@@ -130,17 +130,10 @@ class NotificationErrorHandlerTest {
             Level.ERROR,
             "Non-retryable error, message will be deleted",
             Map.of(
-                "event.reference", "GBN-AG-26-001",
+                "event.reference", DEFAULT_REFERENCE,
                 "tenant.message", "sqsMessageId " + msg.getHeaders().getId()),
             SqsNonRetryableException.class,
             "permanent");
-    }
-
-    private Message<Object> groupedMessage() {
-        return MessageBuilder.<Object>withPayload("test-body")
-            .setHeader(SqsHeaders.MessageSystemAttributes.SQS_MESSAGE_GROUP_ID_HEADER,
-                "Imports.Notification.GBN-AG.GBN-AG-26-001")
-            .build();
     }
 
     private GenericMessage<Object> message() {

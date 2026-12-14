@@ -25,6 +25,7 @@ import software.amazon.awssdk.services.sqs.model.SqsException;
 import software.amazon.awssdk.services.sqs.model.StartMessageMoveTaskRequest;
 import software.amazon.awssdk.services.sqs.model.StartMessageMoveTaskResponse;
 import uk.gov.defra.cdp.dynamicsgateway.configuration.NotificationSqsConfig;
+import uk.gov.defra.cdp.dynamicsgateway.notification.OutboxEventFixtures;
 
 public final class DlqSqsStubs {
 
@@ -33,7 +34,7 @@ public final class DlqSqsStubs {
       "http://localhost:4566/000000000000/notifications-deadletter.fifo";
   public static final String DLQ_ARN =
       "arn:aws:sqs:eu-west-2:332499610595:notifications-deadletter.fifo";
-  public static final String GROUP_ID = "Imports.Notification.GBN-AG.GBN-AG-26-001";
+  public static final String GROUP_ID = OutboxEventFixtures.DEFAULT_AGGREGATE_ID;
   public static final ReceiveMessageResponse EMPTY = ReceiveMessageResponse.builder().build();
 
   private final SqsAsyncClient sqsAsyncClient;

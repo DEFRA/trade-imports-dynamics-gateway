@@ -18,6 +18,7 @@ import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValue
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ServiceBusFailures.nonTransientSendFailure;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ServiceBusFailures.transientSendFailure;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.SqsMessages.groupedMessage;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -26,7 +27,6 @@ import com.azure.messaging.servicebus.ServiceBusSenderClient;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import io.awspring.cloud.sqs.listener.SqsHeaders;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.ArrayList;
@@ -42,7 +42,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.messaging.Message;
-import org.springframework.messaging.support.MessageBuilder;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsNonRetryableException;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsRetryableException;
 import uk.gov.defra.cdp.dynamicsgateway.notification.outbox.OutboxEvent;
@@ -393,9 +392,7 @@ class NotificationSqsListenerTest {
 
     private JsonNode discardLineFor(SqsNonRetryableException thrown) {
         NotificationErrorHandler errorHandler = new NotificationErrorHandler(meterRegistry);
-        Message<Object> message = MessageBuilder.<Object>withPayload("payload")
-            .setHeader(SqsHeaders.MessageSystemAttributes.SQS_MESSAGE_GROUP_ID_HEADER, AGGREGATE_ID)
-            .build();
+        Message<Object> message = groupedMessage();
 
         List<ILoggingEvent> lines = loggedBy(NotificationErrorHandler.class,
             () -> errorHandler.handle(message, thrown));
