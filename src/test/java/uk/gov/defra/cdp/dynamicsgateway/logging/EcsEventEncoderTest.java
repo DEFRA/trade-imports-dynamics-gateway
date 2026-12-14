@@ -48,17 +48,17 @@ class EcsEventEncoderTest {
             () ->
                 LOG.atInfo()
                     .addKeyValue("event.category", "external-call")
-                    .addKeyValue("event.action", "mongodb/find")
+                    .addKeyValue("event.action", "azure-service-bus/send-message")
                     .addKeyValue("event.outcome", "success")
                     .addKeyValue("event.duration", 2_882_625L)
-                    .log("External call mongodb/find success in 2 ms"));
+                    .log("External call succeeded"));
 
     JsonNode line = encode(event);
 
     JsonNode eventObject = line.path("event");
     assertThat(eventObject.isObject()).isTrue();
     assertThat(eventObject.path("category").asText()).isEqualTo("external-call");
-    assertThat(eventObject.path("action").asText()).isEqualTo("mongodb/find");
+    assertThat(eventObject.path("action").asText()).isEqualTo("azure-service-bus/send-message");
     assertThat(eventObject.path("outcome").asText()).isEqualTo("success");
     assertThat(eventObject.path("duration").isIntegralNumber()).isTrue();
     assertThat(eventObject.path("duration").asLong()).isEqualTo(2_882_625L);
