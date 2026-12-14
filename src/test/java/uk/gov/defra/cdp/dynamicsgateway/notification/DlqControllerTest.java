@@ -1,13 +1,12 @@
 package uk.gov.defra.cdp.dynamicsgateway.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.DLQ_ARN;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.DLQ_URL;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.EMPTY;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.GROUP_ID;
@@ -16,7 +15,6 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -116,12 +114,11 @@ class DlqControllerTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void replayAll_startsTheMoveTask() throws Exception {
         mockMvc.perform(post(REPLAY_ALL_PATH))
             .andExpect(status().isAccepted());
 
-        verify(sqsAsyncClient).startMessageMoveTask(any(Consumer.class));
+        assertThat(sqs.capturedMoveTaskRequest().sourceArn()).isEqualTo(DLQ_ARN);
     }
 
     @Test
@@ -153,12 +150,11 @@ class DlqControllerTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void deleteAll_purgesTheQueue() throws Exception {
         mockMvc.perform(post(DELETE_ALL_PATH))
             .andExpect(status().isAccepted());
 
-        verify(sqsAsyncClient).purgeQueue(any(Consumer.class));
+        assertThat(sqs.capturedPurgeRequest().queueUrl()).isEqualTo(DLQ_URL);
     }
 
     @Test
