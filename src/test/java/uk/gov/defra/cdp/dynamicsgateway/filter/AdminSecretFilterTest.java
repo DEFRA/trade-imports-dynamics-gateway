@@ -22,39 +22,22 @@ class AdminSecretFilterTest {
 
     @Test
     void allowsGetList_withoutSecret() throws Exception {
-        assertPassesThroughWithoutSecret("GET", "/dlq/notifications");
+        assertPassesThrough(new MockHttpServletRequest("GET", "/dlq/notifications"));
     }
 
     @Test
     void allowsNonDlqMutation_withoutSecret() throws Exception {
-        assertPassesThroughWithoutSecret("POST", "/events");
-    }
-
-    private void assertPassesThroughWithoutSecret(String method, String path) throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest(method, path);
-        MockHttpServletResponse response = new MockHttpServletResponse();
-        MockFilterChain chain = new MockFilterChain();
-
-        filter.doFilter(request, response, chain);
-
-        assertThat(chain.getRequest()).isSameAs(request);
-        assertThat(response.getStatus()).isEqualTo(200);
+        assertPassesThrough(new MockHttpServletRequest("POST", "/events"));
     }
 
     @Test
     void allowsReplay_whenSecretMatches() throws Exception {
-        MockHttpServletRequest request =
-            replayRequest();
+        MockHttpServletRequest request = replayRequest();
         request.addHeader(HEADER_NAME, SECRET);
-        MockHttpServletResponse response = new MockHttpServletResponse();
-        MockFilterChain chain = new MockFilterChain();
 
-        List<ILoggingEvent> lines =
-            loggedBy(AdminSecretFilter.class, () -> filter.doFilter(request, response, chain));
+        FilteredRequest filtered = assertPassesThrough(request);
 
-        assertThat(chain.getRequest()).isSameAs(request);
-        assertThat(response.getStatus()).isEqualTo(200);
-        assertThat(lines).isEmpty();
+        assertThat(filtered.lines()).isEmpty();
     }
 
     @Test
@@ -82,18 +65,36 @@ class AdminSecretFilterTest {
         return new MockHttpServletRequest("POST", "/dlq/notifications/replay-all");
     }
 
+    private FilteredRequest assertPassesThrough(MockHttpServletRequest request) throws Exception {
+        FilteredRequest filtered = filterCapturingLogs(filter, request);
+
+        assertThat(filtered.chain().getRequest()).isSameAs(request);
+        assertThat(filtered.response().getStatus()).isEqualTo(200);
+        return filtered;
+    }
+
     private static void assertRefusedWithReason(
         AdminSecretFilter filter, MockHttpServletRequest request, String reason) throws Exception {
+        FilteredRequest filtered = filterCapturingLogs(filter, request);
+
+        assertThat(filtered.chain().getRequest()).isNull();
+        assertThat(filtered.response().getStatus()).isEqualTo(401);
+        assertThat(filtered.response().getContentAsString()).isEmpty();
+        assertOneLineWithFields(
+            filtered.lines(), Level.WARN, "Refused privileged request", Map.of("event.reason", reason));
+    }
+
+    private static FilteredRequest filterCapturingLogs(
+        AdminSecretFilter filter, MockHttpServletRequest request) {
         MockHttpServletResponse response = new MockHttpServletResponse();
         MockFilterChain chain = new MockFilterChain();
 
         List<ILoggingEvent> lines =
             loggedBy(AdminSecretFilter.class, () -> filter.doFilter(request, response, chain));
 
-        assertThat(chain.getRequest()).isNull();
-        assertThat(response.getStatus()).isEqualTo(401);
-        assertThat(response.getContentAsString()).isEmpty();
-        assertOneLineWithFields(
-            lines, Level.WARN, "Refused privileged request", Map.of("event.reason", reason));
+        return new FilteredRequest(response, chain, lines);
     }
+
+    private record FilteredRequest(
+        MockHttpServletResponse response, MockFilterChain chain, List<ILoggingEvent> lines) {}
 }
