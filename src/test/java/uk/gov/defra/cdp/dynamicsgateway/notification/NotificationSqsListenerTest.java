@@ -297,13 +297,10 @@ class NotificationSqsListenerTest {
         List<ILoggingEvent> lines = loggedBy(NotificationSqsListener.class,
             () -> listenerWithFailingMapper.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT));
 
-        ILoggingEvent failure = lines.stream()
-            .filter(line -> line.getLevel() == Level.ERROR)
-            .findFirst()
-            .orElseThrow();
-        assertThat(failure.getFormattedMessage()).isEqualTo(
-            "Failed to map or publish PIMS payload; required version already forwarded, "
-                + "message not retried for this failure");
+        String failureMessage = "Failed to map or publish PIMS payload; required version already forwarded, "
+            + "message not retried for this failure";
+        ILoggingEvent failure =
+            assertOneLine(linesSaying(lines, failureMessage), Level.ERROR, failureMessage);
         assertThat(keyValues(failure)).isEqualTo(Map.of(
             "event.reference", REFERENCE,
             "tenant.message",
@@ -383,12 +380,15 @@ class NotificationSqsListenerTest {
         List<ILoggingEvent> lines = loggedBy(NotificationSqsListener.class,
             () -> listener.receive(body, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT));
 
-        ILoggingEvent drop = lines.getLast();
-        assertThat(drop.getLevel()).isEqualTo(Level.INFO);
-        assertThat(drop.getFormattedMessage()).isEqualTo("Dropping non-external event type");
+        String dropMessage = "Dropping non-external event type";
+        ILoggingEvent drop = assertOneLine(linesSaying(lines, dropMessage), Level.INFO, dropMessage);
         assertThat(keyValues(drop)).isEqualTo(Map.of(
             "event.reference", REFERENCE,
             "tenant.message", "eventType uk.gov.defra.unknown.SomeInternalEvent"));
+    }
+
+    private static List<ILoggingEvent> linesSaying(List<ILoggingEvent> lines, String message) {
+        return lines.stream().filter(line -> line.getFormattedMessage().equals(message)).toList();
     }
 
     private JsonNode discardLineFor(SqsNonRetryableException thrown) {
