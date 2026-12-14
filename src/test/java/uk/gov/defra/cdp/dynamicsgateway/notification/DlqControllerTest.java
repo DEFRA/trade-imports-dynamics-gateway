@@ -4,21 +4,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.DLQ_URL;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.EMPTY;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.GROUP_ID;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -28,23 +28,13 @@ import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
-import software.amazon.awssdk.services.sqs.model.ChangeMessageVisibilityBatchResponse;
-import software.amazon.awssdk.services.sqs.model.GetQueueAttributesResponse;
 import software.amazon.awssdk.services.sqs.model.Message;
-import software.amazon.awssdk.services.sqs.model.MessageSystemAttributeName;
-import software.amazon.awssdk.services.sqs.model.PurgeQueueInProgressException;
-import software.amazon.awssdk.services.sqs.model.PurgeQueueResponse;
-import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
-import software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest;
-import software.amazon.awssdk.services.sqs.model.ReceiveMessageResponse;
-import software.amazon.awssdk.services.sqs.model.SqsException;
-import software.amazon.awssdk.services.sqs.model.StartMessageMoveTaskResponse;
 import uk.gov.defra.cdp.dynamicsgateway.configuration.NotificationSqsConfig;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.GlobalExceptionHandler;
 import uk.gov.defra.cdp.dynamicsgateway.filter.AdminSecretFilter;
 import uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs;
+import uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs;
 
 // The shared-secret filter is exercised by AdminSecretFilterTest; exclude it here so the slice tests
 // the controller's own behaviour (@WebMvcTest otherwise registers Filter beans into the chain).
@@ -65,12 +55,7 @@ class DlqControllerTest {
     static class SqsConfiguration {
         @Bean
         NotificationSqsConfig notificationSqsConfig() {
-            return new NotificationSqsConfig(
-                "http://localhost:4566/000000000000/notifications.fifo",
-                "http://localhost:4566/000000000000/notifications-deadletter.fifo",
-                "arn:aws:sqs:eu-west-2:332499610595:notifications-deadletter.fifo",
-                20,
-                10);
+            return DlqSqsStubs.sqsConfig(DLQ_URL);
         }
     }
 
@@ -80,62 +65,38 @@ class DlqControllerTest {
     @MockitoBean
     private SqsAsyncClient sqsAsyncClient;
 
+    private DlqSqsStubs sqs;
+
     @BeforeEach
-    @SuppressWarnings("unchecked")
     void emptyQueue() {
-        when(sqsAsyncClient.getQueueAttributes(any(Consumer.class)))
-            .thenReturn(CompletableFuture.completedFuture(GetQueueAttributesResponse.builder()
-                .attributes(Map.of(QueueAttributeName.APPROXIMATE_NUMBER_OF_MESSAGES, "0"))
-                .build()));
-        when(sqsAsyncClient.receiveMessage(any(Consumer.class)))
-            .thenReturn(CompletableFuture.completedFuture(ReceiveMessageResponse.builder().build()));
-        when(sqsAsyncClient.startMessageMoveTask(any(Consumer.class)))
-            .thenReturn(CompletableFuture.completedFuture(StartMessageMoveTaskResponse.builder().build()));
-        when(sqsAsyncClient.purgeQueue(any(Consumer.class)))
-            .thenReturn(CompletableFuture.completedFuture(PurgeQueueResponse.builder().build()));
+        sqs = new DlqSqsStubs(sqsAsyncClient);
+        sqs.stubGetCount("0");
+        sqs.stubReceive(EMPTY);
+        sqs.stubStartMoveTask();
+        sqs.stubPurgeQueue();
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void list_returnsMessagesAndCount_inSnakeCase() throws Exception {
-        Message message = Message.builder()
-            .body("{\"key\":\"a\"}")
-            .receiptHandle("rh-1")
-            .attributes(Map.of(
-                MessageSystemAttributeName.MESSAGE_GROUP_ID, "group-1",
-                MessageSystemAttributeName.MESSAGE_DEDUPLICATION_ID, "id-1",
-                MessageSystemAttributeName.APPROXIMATE_RECEIVE_COUNT, "3"))
-            .build();
-        when(sqsAsyncClient.getQueueAttributes(any(Consumer.class)))
-            .thenReturn(CompletableFuture.completedFuture(GetQueueAttributesResponse.builder()
-                .attributes(Map.of(QueueAttributeName.APPROXIMATE_NUMBER_OF_MESSAGES, "5"))
-                .build()));
-        when(sqsAsyncClient.receiveMessage(any(Consumer.class)))
-            .thenReturn(
-                CompletableFuture.completedFuture(ReceiveMessageResponse.builder().messages(message).build()),
-                CompletableFuture.completedFuture(ReceiveMessageResponse.builder().build()));
-        when(sqsAsyncClient.changeMessageVisibilityBatch(any(Consumer.class)))
-            .thenReturn(CompletableFuture.completedFuture(ChangeMessageVisibilityBatchResponse.builder().build()));
+        Message message = sqs.message("id-1", "{\"key\":\"a\"}", 3, "rh-1");
+        sqs.stubGetCount("5");
+        sqs.stubReceive(sqs.batch(message), EMPTY);
+        sqs.stubChangeVisibilityBatch();
 
         mockMvc.perform(get(BASE_PATH))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.approximate_count").value(5))
             .andExpect(jsonPath("$.messages[0].id").value("id-1"))
-            .andExpect(jsonPath("$.messages[0].message_group_id").value("group-1"))
+            .andExpect(jsonPath("$.messages[0].message_group_id").value(GROUP_ID))
             .andExpect(jsonPath("$.messages[0].approximate_receive_count").value(3));
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void list_asksSqsForNoMoreThanTheLimitQueryParam() throws Exception {
         mockMvc.perform(get(BASE_PATH).param("limit", "3"))
             .andExpect(status().isOk());
 
-        ArgumentCaptor<Consumer<ReceiveMessageRequest.Builder>> request = ArgumentCaptor.forClass(Consumer.class);
-        verify(sqsAsyncClient).receiveMessage(request.capture());
-        ReceiveMessageRequest.Builder builder = ReceiveMessageRequest.builder();
-        request.getValue().accept(builder);
-        assertThat(builder.build().maxNumberOfMessages()).isEqualTo(3);
+        assertThat(sqs.capturedReceiveRequest().maxNumberOfMessages()).isEqualTo(3);
     }
 
     @Test
@@ -184,15 +145,8 @@ class DlqControllerTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void replayAll_returnsBadGateway_whenAnotherMoveTaskIsAlreadyRunning() throws Exception {
-        when(sqsAsyncClient.startMessageMoveTask(any(Consumer.class)))
-            .thenReturn(CompletableFuture.failedFuture(SqsException.builder()
-                .message("A message move task is already in progress")
-                .awsErrorDetails(AwsErrorDetails.builder()
-                    .errorCode("AWS.SimpleQueueService.MessageMoveTask.LimitExceeded")
-                    .build())
-                .build()));
+        sqs.stubStartMoveTaskAlreadyRunning();
 
         mockMvc.perform(post(REPLAY_ALL_PATH))
             .andExpect(status().isBadGateway());
@@ -228,12 +182,8 @@ class DlqControllerTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void deleteAll_returnsBadGateway_whenPurgeAlreadyInProgress() throws Exception {
-        when(sqsAsyncClient.purgeQueue(any(Consumer.class)))
-            .thenReturn(CompletableFuture.failedFuture(PurgeQueueInProgressException.builder()
-                .message("Purge already in progress")
-                .build()));
+        sqs.stubPurgeQueueAlreadyInProgress();
 
         mockMvc.perform(post(DELETE_ALL_PATH))
             .andExpect(status().isBadGateway());
