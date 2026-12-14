@@ -153,9 +153,11 @@ class NotificationSqsListenerIT extends IntegrationBase {
 
     @Test
     void sqsToAsb_shouldWriteTheReceiveLineWithTheBareReferenceNestedTheReceiveCountAndBodyLengthInTenantMessageAndOnlyTheEcsHeaderKeysFlat() {
+        String body = notificationJson(AGGREGATE_ID);
+        String deduplicationId = UUID.randomUUID().toString();
         CapturedConsole console = CapturedConsole.captureSystemOut();
         try (console) {
-            sendToSqs(notificationJson(AGGREGATE_ID), AGGREGATE_ID);
+            sendToSqs(body, AGGREGATE_ID, deduplicationId);
             await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
                 assertThat(receiveLine(console)).isPresent());
         }
@@ -163,8 +165,7 @@ class NotificationSqsListenerIT extends IntegrationBase {
         JsonNode receive = receiveLine(console).orElseThrow();
         assertThat(receive.path("event").path("reference").asText()).isEqualTo("GBN-AG-26-001");
         assertThat(receive.path("tenant").path("message").asText())
-            .contains("receiveCount")
-            .contains("bodyLength");
+            .isEqualTo("deduplicationId " + deduplicationId + ", receiveCount 1, bodyLength " + body.length());
         assertThat(receive.has("event.reference")).isFalse();
         assertThat(receive.has("tenant.message")).isFalse();
         assertThat(fieldNamesOf(receive).filter(name -> name.contains(".")))
