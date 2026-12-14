@@ -208,6 +208,7 @@
         },
         "transportContractRelatedReferencedDocument" : [ {
           "typeCode" : "730",
+          "urlId" : "https://refdata.tbc.defra.gov.uk/gbn-ag-document-types",
           "relationshipTypeCode" : null,
           "identifier" : "CMR-2026-884721",
           "issueDateTime" : null
