@@ -88,7 +88,7 @@ class PimsEventMapperTest {
 
     @Test
     void map_shouldStampV1SchemaVersionAndUriAndKeepTheIncomingCorrelationId() {
-        OutboxEventMetadata metadata = new OutboxEventMetadata("corr-1", "1.0", "https://schema.url");
+        OutboxEventMetadata metadata = new OutboxEventMetadata("corr-1", "1.0.0", "https://schema.url");
         OutboxEvent event = eventWithMetadata(metadata);
 
         PimsEventV1 result = mapper.map(event);
@@ -152,7 +152,7 @@ class PimsEventMapperTest {
     void map_shouldMapExchangedDocumentIdentityAndAuthentication() {
         Authentication auth = new Authentication(List.of(new Clause("c1", "content", "url")));
         ExchangedDocument doc = new ExchangedDocument(
-            "id-1", "trader-id", "SUBMITTED", 2, "2026-08-12", auth, null);
+            "id-1", "trader-id", "SUBMITTED", "2", "2026-08-12", auth, null);
         OutboxEvent event = eventWithData(new GbnAgData("m", "t", doc, null));
 
         PimsEventV1 result = mapper.map(event);
@@ -310,6 +310,14 @@ class PimsEventMapperTest {
         OutboxEvent event = eventWithData(new GbnAgData("m", "t", null, sc));
 
         assertThat(mapper.map(event).data().specifiedConsignment().consignorParty().postalAddress()).isNull();
+    }
+
+    @Test
+    void map_shouldLeaveVersionIdUnset_whenTheExchangedDocumentCarriesNoRevisionNumber() {
+        ExchangedDocument doc = new ExchangedDocument("id-1", null, null, null, null, null, null);
+        OutboxEvent event = eventWithData(new GbnAgData("m", "t", doc, null));
+
+        assertThat(mapper.map(event).data().exchangedDocument().versionId()).isNull();
     }
 
     @Test

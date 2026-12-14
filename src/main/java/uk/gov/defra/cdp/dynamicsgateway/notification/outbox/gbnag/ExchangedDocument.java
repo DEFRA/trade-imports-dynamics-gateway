@@ -8,7 +8,7 @@ public record ExchangedDocument(
     String identifier,
     String traderAssignedId,
     String notificationStatusCode,
-    Integer versionId,
+    String versionId,
     String issueDateTime,
     Authentication firstSignatoryAuthentication,
     List<ReferencedDocument> referenceDocument

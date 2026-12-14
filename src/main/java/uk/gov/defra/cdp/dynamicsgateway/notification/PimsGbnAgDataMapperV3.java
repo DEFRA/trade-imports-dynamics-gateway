@@ -1,6 +1,7 @@
 package uk.gov.defra.cdp.dynamicsgateway.notification;
 
 import static uk.gov.defra.cdp.dynamicsgateway.notification.PimsMapperSupport.mapList;
+import static uk.gov.defra.cdp.dynamicsgateway.notification.PimsMapperSupport.toInteger;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -32,7 +33,7 @@ class PimsGbnAgDataMapperV3 {
             doc.identifier(),
             doc.traderAssignedId(),
             doc.notificationStatusCode(),
-            doc.versionId(),
+            toInteger(doc.versionId()),
             doc.issueDateTime(),
             null,
             commonMapper.mapAuthentication(doc.firstSignatoryAuthentication()),

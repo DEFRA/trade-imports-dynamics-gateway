@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import java.io.InputStream;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -166,6 +167,18 @@ class PimsPayloadMapperTest {
     }
 
     @Test
+    void mapToEveryVersion_shouldEmitTheRevisionNumberAsAnInteger() throws Exception {
+        OutboxEvent event = fixtureEvent();
+
+        for (Function<OutboxEvent, String> mapToVersion : everyVersion()) {
+            JsonNode versionId = objectMapper.readTree(mapToVersion.apply(event))
+                .path("data").path("exchangedDocument").path("versionId");
+            assertThat(versionId.isInt()).isTrue();
+            assertThat(versionId.intValue()).isEqualTo(1);
+        }
+    }
+
+    @Test
     void mapToV2_shouldProduceTheCommittedV020PayloadForTheBackendFixture() throws Exception {
         String result = mapper.mapToV2(fixtureEvent());
 
@@ -294,7 +307,7 @@ class PimsPayloadMapperTest {
     }
 
     @Test
-    void mapToEveryVersion_shouldEmitMetadataSchemaUri_notSchemaUrl() throws Exception {
+    void mapToEveryVersion_shouldEmitOnlyTheCorrelationIdAndItsOwnSchemaIdentifiers() throws Exception {
         String body = """
             {
               "eventId": "evt-meta",
@@ -302,8 +315,8 @@ class PimsPayloadMapperTest {
               "eventType": "uk.gov.defra.imports.notification.NotificationSubmitted",
               "metadata": {
                 "correlationId": "cid-1",
-                "schemaVersion": "1",
-                "schemaUrl": "https://example.invalid/generic-side.schema.json"
+                "schemaVersion": "1.0.0",
+                "schemaUri": "https://example.invalid/generic-side.schema.json"
               }
             }
             """;
@@ -315,7 +328,8 @@ class PimsPayloadMapperTest {
         JsonNode v4Metadata = objectMapper.readTree(mapper.mapToV4(event)).path("metadata");
 
         for (JsonNode metadata : List.of(v1Metadata, v2Metadata, v3Metadata, v4Metadata)) {
-            assertThat(metadata.has("schemaUrl")).isFalse();
+            assertThat(metadata.properties()).extracting(Map.Entry::getKey)
+                .containsExactlyInAnyOrder("correlationId", "schemaVersion", "schemaUri");
             assertThat(metadata.path("correlationId").asText()).isEqualTo("cid-1");
         }
         assertThat(v1Metadata.path("schemaUri").asText()).endsWith("gbn-ag-pims-v0.1.0.schema.json");

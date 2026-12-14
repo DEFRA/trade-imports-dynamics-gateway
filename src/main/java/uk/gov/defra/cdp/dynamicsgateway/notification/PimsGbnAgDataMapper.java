@@ -1,7 +1,8 @@
 package uk.gov.defra.cdp.dynamicsgateway.notification;
 
-import java.util.List;
-import java.util.function.Function;
+import static uk.gov.defra.cdp.dynamicsgateway.notification.PimsMapperSupport.mapList;
+import static uk.gov.defra.cdp.dynamicsgateway.notification.PimsMapperSupport.toInteger;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import uk.gov.defra.cdp.dynamicsgateway.notification.outbox.gbnag.Authentication;
@@ -35,7 +36,7 @@ class PimsGbnAgDataMapper {
             doc.identifier(),
             doc.traderAssignedId(),
             doc.notificationStatusCode(),
-            doc.versionId(),
+            toInteger(doc.versionId()),
             doc.issueDateTime(),
             mapAuthentication(doc.firstSignatoryAuthentication())
         );
@@ -49,10 +50,5 @@ class PimsGbnAgDataMapper {
     private PimsClause mapClause(Clause clause) {
         if (clause == null) return null;
         return new PimsClause(clause.identifier(), clause.content(), clause.urlId());
-    }
-
-    private <A, B> List<B> mapList(List<A> list, Function<A, B> fn) {
-        if (list == null) return List.of();
-        return list.stream().map(fn).toList();
     }
 }
