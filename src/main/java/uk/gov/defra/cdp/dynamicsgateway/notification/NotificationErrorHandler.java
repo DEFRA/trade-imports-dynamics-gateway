@@ -1,5 +1,6 @@
 package uk.gov.defra.cdp.dynamicsgateway.notification;
 
+import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.SQS_MESSAGE_ID;
 import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.withNotification;
 
 import io.awspring.cloud.sqs.listener.SqsHeaders;
@@ -38,7 +39,7 @@ public class NotificationErrorHandler implements ErrorHandler<Object> {
             retryCounter.increment();
             LogFields.withTenantMessage(
                     withNotification(log.atWarn(), aggregateIdOf(message)),
-                    NamedValuesText.of("sqsMessageId", sqsMessageIdOf(message)))
+                    NamedValuesText.of(SQS_MESSAGE_ID, sqsMessageIdOf(message)))
                 .setCause(classified)
                 .log("Retryable error, message left for retry");
             throw retryableException;
@@ -47,7 +48,7 @@ public class NotificationErrorHandler implements ErrorHandler<Object> {
         discardedCounter.increment();
         LogFields.withTenantMessage(
                 withNotification(log.atError(), aggregateIdOf(message)),
-                NamedValuesText.of("sqsMessageId", sqsMessageIdOf(message)))
+                NamedValuesText.of(SQS_MESSAGE_ID, sqsMessageIdOf(message)))
             .setCause(t)
             .log("Non-retryable error, message will be deleted");
     }

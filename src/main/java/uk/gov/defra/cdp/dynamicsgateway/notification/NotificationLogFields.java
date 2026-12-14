@@ -7,6 +7,7 @@ import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
 public final class NotificationLogFields {
 
   public static final String ASB_MESSAGE_ID = "asbMessageId";
+  public static final String SQS_MESSAGE_ID = "sqsMessageId";
 
   private NotificationLogFields() {}
 
