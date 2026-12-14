@@ -27,8 +27,15 @@ class PimsPayloadMapperTest {
         mapper = PimsPayloadMappers.real(objectMapper);
     }
 
-    private List<Function<OutboxEvent, String>> everyVersion() {
-        return List.of(mapper::mapToV1, mapper::mapToV2, mapper::mapToV3, mapper::mapToV4);
+    private record SchemaVersion(String name, Function<OutboxEvent, String> mapToPayload) {
+    }
+
+    private List<SchemaVersion> everyVersion() {
+        return List.of(
+            new SchemaVersion("v0.1.0", mapper::mapToV1),
+            new SchemaVersion("v0.2.0", mapper::mapToV2),
+            new SchemaVersion("v0.3.0", mapper::mapToV3),
+            new SchemaVersion("v0.4.0", mapper::mapToV4));
     }
 
     @Test
@@ -71,9 +78,9 @@ class PimsPayloadMapperTest {
         withoutOwnerNode.remove("organisationId");
         OutboxEvent withoutOwner = mapper.parse(withoutOwnerNode);
 
-        for (Function<OutboxEvent, String> mapToVersion : everyVersion()) {
-            assertThat(objectMapper.readTree(mapToVersion.apply(withOwner)))
-                .isEqualTo(objectMapper.readTree(mapToVersion.apply(withoutOwner)));
+        for (SchemaVersion version : everyVersion()) {
+            assertThat(objectMapper.readTree(version.mapToPayload().apply(withOwner))).as(version.name())
+                .isEqualTo(objectMapper.readTree(version.mapToPayload().apply(withoutOwner)));
         }
     }
 
@@ -170,11 +177,25 @@ class PimsPayloadMapperTest {
     void mapToEveryVersion_shouldEmitTheRevisionNumberAsAnInteger() throws Exception {
         OutboxEvent event = fixtureEvent();
 
-        for (Function<OutboxEvent, String> mapToVersion : everyVersion()) {
-            JsonNode versionId = objectMapper.readTree(mapToVersion.apply(event))
+        for (SchemaVersion version : everyVersion()) {
+            JsonNode versionId = objectMapper.readTree(version.mapToPayload().apply(event))
                 .path("data").path("exchangedDocument").path("versionId");
-            assertThat(versionId.isInt()).isTrue();
-            assertThat(versionId.intValue()).isEqualTo(1);
+            assertThat(versionId.isInt()).as(version.name()).isTrue();
+            assertThat(versionId.intValue()).as(version.name()).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void mapToEveryVersion_shouldThrow_whenTheRevisionNumberIsNotANumber() throws Exception {
+        ObjectNode body = (ObjectNode) fixtureJson().deepCopy();
+        ((ObjectNode) body.path("data").path("exchangedDocument")).put("versionId", "not-a-number");
+        OutboxEvent event = mapper.parse(body);
+
+        for (SchemaVersion version : everyVersion()) {
+            Function<OutboxEvent, String> mapToPayload = version.mapToPayload();
+
+            assertThatThrownBy(() -> mapToPayload.apply(event), version.name())
+                .isInstanceOf(NumberFormatException.class);
         }
     }
 
@@ -207,11 +228,12 @@ class PimsPayloadMapperTest {
         OutboxEvent event = mapper.parse(
             jsonResource("/gbn-ag/notification-submitted-from-backend-with-issuer.json"));
 
-        for (Function<OutboxEvent, String> mapToVersion : everyVersion()) {
-            JsonNode exchangedDocument =
-                objectMapper.readTree(mapToVersion.apply(event)).path("data").path("exchangedDocument");
-            assertThat(exchangedDocument.path("identifier").asText()).isEqualTo("GBN-AG-26-7K8M2P");
-            assertThat(exchangedDocument.has("issuer")).isFalse();
+        for (SchemaVersion version : everyVersion()) {
+            JsonNode exchangedDocument = objectMapper.readTree(version.mapToPayload().apply(event))
+                .path("data").path("exchangedDocument");
+            assertThat(exchangedDocument.path("identifier").asText()).as(version.name())
+                .isEqualTo("GBN-AG-26-7K8M2P");
+            assertThat(exchangedDocument.has("issuer")).as(version.name()).isFalse();
         }
     }
 
