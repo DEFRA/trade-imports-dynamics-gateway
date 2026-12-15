@@ -1,7 +1,13 @@
 package uk.gov.defra.cdp.dynamicsgateway.configuration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFields;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
@@ -37,6 +43,34 @@ class AwsConfigTest {
 
         assertThat(client).isNotNull();
         client.close();
+    }
+
+    @Test
+    void sqsAsyncClient_withEndpointOverride_logsTheEndpointOnce() {
+        AwsConfig awsConfig = new AwsConfig(REGION, new AppAwsConfig(ENDPOINT, ACCESS_KEY, SECRET_KEY));
+
+        List<ILoggingEvent> lines = loggedBy(AwsConfig.class, Level.INFO,
+            () -> awsConfig.sqsAsyncClient(SQS_CALL_RECORDER).close());
+
+        assertOneLineWithFields(
+            lines,
+            Level.INFO,
+            "Using SQS endpoint override",
+            Map.of("tenant.message", "endpoint " + ENDPOINT));
+    }
+
+    @Test
+    void s3Client_withEndpointOverride_logsTheEndpointOnce() {
+        AwsConfig awsConfig = new AwsConfig(REGION, new AppAwsConfig(ENDPOINT, ACCESS_KEY, SECRET_KEY));
+
+        List<ILoggingEvent> lines = loggedBy(AwsConfig.class, Level.INFO,
+            () -> awsConfig.s3Client().close());
+
+        assertOneLineWithFields(
+            lines,
+            Level.INFO,
+            "Using S3 endpoint override",
+            Map.of("tenant.message", "endpoint " + ENDPOINT));
     }
 
     @Test
