@@ -28,6 +28,8 @@ import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.convert.ConversionService;
+import software.amazon.cloudwatchlogs.emf.config.EnvironmentConfigurationProvider;
+import software.amazon.cloudwatchlogs.emf.environment.Environments;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.EmfMeterRegistry;
 
 class MetricsConfigTest {
@@ -121,7 +123,7 @@ class MetricsConfigTest {
   }
 
   @Test
-  void emfMeterRegistry_logsTheNamespaceAndStepInTheTenantMessage_whenEmfIsEnabled() {
+  void emfMeterRegistry_shouldBeCreatedAndLogItsNamespaceAndStep_whenEmfIsEnabledWithNoEnvironment() {
     List<ILoggingEvent> events =
         loggedBy(
             MetricsConfig.class,
@@ -129,13 +131,59 @@ class MetricsConfigTest {
             () ->
                 contextRunner
                     .withPropertyValues("aws.emf.enabled=true")
-                    .run(context -> assertThat(context).hasNotFailed()));
+                    .run(context -> assertThat(context).hasSingleBean(EmfMeterRegistry.class)));
 
     assertOneLineWithFields(
         events,
         Level.INFO,
         "Publishing metrics to CloudWatch",
         Map.of("tenant.message", "namespace test-namespace, step PT1M"));
+  }
+
+  @Test
+  void timedAspect_shouldLogTheClassOfTheMeterRegistryItIsGiven() {
+    MeterRegistry meterRegistry = new SimpleMeterRegistry();
+
+    List<ILoggingEvent> logged =
+        loggedBy(
+            MetricsConfig.class,
+            Level.DEBUG,
+            () -> new MetricsConfig().timedAspect(meterRegistry));
+
+    assertOneLineWithFields(
+        logged,
+        Level.DEBUG,
+        "Creating TimedAspect",
+        Map.of("tenant.message", "meterRegistry SimpleMeterRegistry"));
+  }
+
+  @Test
+  void emfMeterRegistry_shouldOverrideTheEmfEnvironmentAndSaySo_whenAnEnvironmentIsNamed() {
+    Environments restoreTo = EnvironmentConfigurationProvider.getConfig().getEnvironmentOverride();
+    try {
+      List<ILoggingEvent> logged =
+          loggedBy(
+              MetricsConfig.class,
+              Level.INFO,
+              () ->
+                  contextRunner
+                      .withPropertyValues("aws.emf.enabled=true", "aws.emf.environment=Local")
+                      .run(context -> assertThat(context).hasSingleBean(EmfMeterRegistry.class)));
+
+      assertOneLineWithFields(
+          logged.stream()
+              .filter(
+                  event ->
+                      event.getFormattedMessage().equals("Writing metrics to the EMF environment"))
+              .toList(),
+          Level.INFO,
+          "Writing metrics to the EMF environment",
+          Map.of("tenant.message", "environment Local"));
+      assertThat(EnvironmentConfigurationProvider.getConfig().getEnvironmentOverride())
+          .isEqualTo(Environments.Local);
+    } finally {
+      EnvironmentConfigurationProvider.getConfig().setEnvironmentOverride(restoreTo);
+    }
   }
 
   @Test
