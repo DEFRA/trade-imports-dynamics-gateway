@@ -15,7 +15,7 @@ Every call to a system outside the INS boundary is recorded by `ExternalCallReco
 - `external.call.duration`: a timer of how long the call took, published in milliseconds
 - `external.call.failure`: a distribution summary of 1 for a failed call and 0 for a successful one, so its average is the failure rate
 
-Each call is also logged as one line with the nested ECS fields `event.category` (`external-call`), `event.action` (`<dependency>/<operation>`), `event.outcome` and `event.duration` (nanoseconds), and on a failure the cause as `error.type`, `error.message` and `error.stack_trace`. `EcsEventEncoder` writes the fields CDP keeps nested, because CDP drops them flat.
+Each call is also logged as one line with the nested ECS fields `event.category` (`external-call`), `event.action` (`<dependency>/<operation>`), `event.outcome` and `event.duration` (nanoseconds), and a failure's `error.type` and `error.message`. `EcsEventEncoder` writes the fields CDP keeps nested, because CDP drops them flat.
 
 | Dependency | Operation | Measured in |
 |---|---|---|
@@ -48,7 +48,7 @@ Logs go to stdout as ECS JSON through `EcsEventEncoder`, and CDP keeps only the 
 - `event.*` (`event.reference`, `event.reason`, `event.category`, `event.action`, `event.outcome`, `event.duration`), `trace.id`, `user.id`, `http.request.method`, `http.response.status_code` and `url.path` are written nested.
 - `tenant.message` carries the other values as text, such as `asbMessageId evt-1`, built by `NamedValuesText`. The Service Bus failure reason goes in `event.reason`. `asbMessageId` names the Service Bus message id and `sqsMessageId` the SQS message id.
 - A transient Service Bus failure, a disposed sender, a non-transient failure (Service Bus refusing the message) and an unexpected send failure are logged at warn. The discard line that follows a non-retryable failure stays at error, so an alert on deleted messages still fires.
-- A failure is logged with the throwable as the cause, so CDP gets `error.type`, `error.message` and `error.stack_trace`. A message is a fixed string with no value in it.
+- A call recorded by `ExternalCallRecorder` writes a failure's `error.type` and `error.message` as key-value pairs. Any other failed call or unexpected error is logged with its throwable, and the encoder writes the flat `error.type`, `error.message` and `error.stack_trace` from it. A message is a fixed string with no value in it.
 - A throwable whose message can quote the caller's input, such as a JSON parse failure on a notification body, is logged through `ExceptionWithoutInput`, which keeps the class and the stack but not the text.
 
 The `.github/scripts` check runs CDP's log pipeline over every line the tests write to `target/ecs-logs` and fails the build when a line holds a field CDP would drop. Run it after `mvn verify` with `npm --prefix .github/scripts run check`.
