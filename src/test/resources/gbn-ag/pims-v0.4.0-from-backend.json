@@ -119,7 +119,7 @@
         "name" : "Acme Transport Ltd",
         "partyTypeCode" : [ {
           "value" : "COMMERCIAL",
-          "urlId" : "https://traces-codelists.ec.europa.eu/operator_activity_type"
+          "urlId" : "https://refdata.tbc.defra.gov.uk/gbn-ag-transporter-types"
         } ],
         "postalAddress" : {
           "lineOne" : "1 Haulage Way",
