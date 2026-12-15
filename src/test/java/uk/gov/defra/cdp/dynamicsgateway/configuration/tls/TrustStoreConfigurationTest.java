@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import java.lang.reflect.Constructor;
 import java.security.cert.CertificateException;
@@ -63,13 +64,26 @@ fA==
 
     @Test
     void customSslContext_shouldCreateCombinedTrustManager_whenCertIsProvided() {
-        byte[] encoded = Base64.getEncoder().encode(VALID_CERT_PEM.getBytes());
-        TrustStoreConfiguration config = new TrustStoreConfiguration(
-            new CertificateLoader(new String(encoded)));
+        TrustStoreConfiguration config = configurationHoldingTheCertificate();
 
         SSLContext sslContext = config.customSslContext();
 
         assertThat(sslContext.getProtocol()).isEqualTo("TLS");
+    }
+
+    @Test
+    void customSslContext_shouldLogCertificateAliasAndOneCustomCertificate_whenCertIsProvided() {
+        TrustStoreConfiguration config = configurationHoldingTheCertificate();
+
+        List<ILoggingEvent> lines =
+            loggedBy(TrustStoreConfiguration.class, Level.DEBUG, config::customSslContext);
+
+        ILoggingEvent added = lines.get(lines.size() - 2);
+        assertThat(added.getFormattedMessage()).isEqualTo("Added certificate to custom trust store");
+        assertThat(keyValues(added)).isEqualTo(Map.of("tenant.message", "alias TRUSTSTORE_CDP_ROOT_CA"));
+        ILoggingEvent initialised = lines.getLast();
+        assertThat(initialised.getFormattedMessage()).isEqualTo("Custom SSL context initialized");
+        assertThat(keyValues(initialised)).isEqualTo(Map.of("tenant.message", "customCertificates 1"));
     }
 
     @Test
@@ -133,6 +147,11 @@ fA==
         newCombinedTrustManager(defaultTm, customTm).checkServerTrusted(chain, "RSA");
 
         verify(customTm).checkServerTrusted(chain, "RSA");
+    }
+
+    private TrustStoreConfiguration configurationHoldingTheCertificate() {
+        byte[] encoded = Base64.getEncoder().encode(VALID_CERT_PEM.getBytes());
+        return new TrustStoreConfiguration(new CertificateLoader(new String(encoded)));
     }
 
     private X509TrustManager newCombinedTrustManager(X509TrustManager defaultTm,
