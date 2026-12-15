@@ -199,6 +199,9 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
           <argLine>@{argLine} -XX:+EnableDynamicAgentLoading</argLine>
+          <systemPropertyVariables>
+            <ecs.log.name>unit</ecs.log.name>
+          </systemPropertyVariables>
         </configuration>
       </plugin>
       <plugin>
@@ -215,6 +218,9 @@
         <configuration>
           <skipTests>${skipTests}</skipTests>
           <argLine>@{argLine} -XX:+EnableDynamicAgentLoading</argLine>
+          <systemPropertyVariables>
+            <ecs.log.name>integration</ecs.log.name>
+          </systemPropertyVariables>
         </configuration>
       </plugin>
       <plugin>
