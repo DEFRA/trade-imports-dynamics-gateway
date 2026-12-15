@@ -51,7 +51,7 @@ Logs go to stdout as ECS JSON through `EcsEventEncoder`, and CDP keeps only the 
 - A call recorded by `ExternalCallRecorder` writes a failure's `error.type` and `error.message` as key-value pairs. Any other failed call or unexpected error is logged with its throwable, and the encoder writes the flat `error.type`, `error.message` and `error.stack_trace` from it. A message is a fixed string with no value in it.
 - A throwable whose message can quote the caller's input, such as a JSON parse failure on a notification body, is logged through `ExceptionWithoutInput`, which keeps the class and the stack but not the text.
 
-The `.github/scripts` check runs CDP's log pipeline over every line the tests write to `target/ecs-logs` and fails the build when a line holds a field CDP would drop. Run it after `mvn verify` with `npm --prefix .github/scripts run check`.
+The `.github/scripts` check runs CDP's log pipeline over every line the tests write to `target/ecs-logs` and fails the `Log check` job when a line holds a field CDP would drop. Run it after `mvn verify` with `npm --prefix .github/scripts run check`.
 
 ## Following a notification across services
 
