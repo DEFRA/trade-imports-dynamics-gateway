@@ -80,6 +80,12 @@ public final class DlqSqsStubs {
   }
 
   @SuppressWarnings("unchecked")
+  public void stubGetCountFails(Throwable failure) {
+    when(sqsAsyncClient.getQueueAttributes(any(Consumer.class)))
+        .thenReturn(CompletableFuture.failedFuture(failure));
+  }
+
+  @SuppressWarnings("unchecked")
   public void stubChangeVisibilityBatch() {
     when(sqsAsyncClient.changeMessageVisibilityBatch(any(Consumer.class)))
         .thenReturn(CompletableFuture.completedFuture(

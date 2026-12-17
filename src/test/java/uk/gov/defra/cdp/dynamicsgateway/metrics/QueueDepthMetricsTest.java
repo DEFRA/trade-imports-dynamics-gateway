@@ -1,9 +1,8 @@
 package uk.gov.defra.cdp.dynamicsgateway.metrics;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFieldsAndCause;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.DLQ_URL;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -12,9 +11,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -23,6 +20,7 @@ import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import uk.gov.defra.cdp.dynamicsgateway.configuration.NotificationSqsConfig;
 import uk.gov.defra.cdp.dynamicsgateway.notification.DlqService;
 import uk.gov.defra.cdp.dynamicsgateway.notification.NotificationQueueService;
+import uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs;
 
 @ExtendWith(MockitoExtension.class)
 class QueueDepthMetricsTest {
@@ -30,17 +28,10 @@ class QueueDepthMetricsTest {
   @Mock private SqsAsyncClient sqsAsyncClient;
 
   @Test
-  @SuppressWarnings("unchecked")
   void queueDepthGauge_shouldLogOneWarnLineNamingTheQueueWithTheCause_whenTheDepthCannotBeRead() {
-    when(sqsAsyncClient.getQueueAttributes(any(Consumer.class)))
-        .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("queue unavailable")));
-    NotificationSqsConfig config =
-        new NotificationSqsConfig(
-            "http://localhost/notification",
-            "http://localhost/notification-dlq",
-            "arn:aws:sqs:eu-west-2:000000000000:notification-dlq",
-            20,
-            10);
+    new DlqSqsStubs(sqsAsyncClient)
+        .stubGetCountFails(new IllegalStateException("queue unavailable"));
+    NotificationSqsConfig config = DlqSqsStubs.sqsConfig(DLQ_URL);
     MeterRegistry registry = new SimpleMeterRegistry();
     new QueueDepthMetrics(
         registry,
