@@ -47,12 +47,12 @@ fA==
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"invalid"})
-    void testHandlesInvalidCertificate(String cert) {
+    void loadCustomCertificate_shouldReturnNull_whenTheCertificateIsAbsentOrUnparseable(String cert) {
         assertNull(new CertificateLoader(cert).loadCustomCertificate());
     }
 
     @Test
-    void testHandlesValidCertificate() {
+    void loadCustomCertificate_shouldReturnTheCertificate_whenItIsValid() {
         assertNotNull(validCertificateLoader().loadCustomCertificate());
     }
 
