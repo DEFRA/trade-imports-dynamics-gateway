@@ -19,7 +19,6 @@ import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValue
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.linesSaying;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ServiceBusFailures.nonTransientSendFailure;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ServiceBusFailures.transientSendFailure;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.SqsMessages.groupedMessage;
 
 import ch.qos.logback.classic.Level;
@@ -37,18 +36,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
+import org.mockito.invocation.InvocationOnMock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.messaging.Message;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsNonRetryableException;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsRetryableException;
 import uk.gov.defra.cdp.dynamicsgateway.notification.outbox.OutboxEvent;
 import uk.gov.defra.cdp.dynamicsgateway.testsupport.QueueMessageSenders;
+import uk.gov.defra.cdp.dynamicsgateway.testsupport.ServiceBusFailures;
 
 @ExtendWith(MockitoExtension.class)
 class NotificationSqsListenerTest {
@@ -92,10 +94,19 @@ class NotificationSqsListenerTest {
     }
 
     private void recordWhatServiceBusReceives() {
-        lenient().doAnswer(invocation -> {
-            sentToServiceBus.add(invocation.getArgument(0));
-            return null;
+        lenient().doAnswer(this::recordSent).when(senderClient).sendMessage(any(ServiceBusMessage.class));
+    }
+
+    private void givenSendFailsAfterRecording(Supplier<RuntimeException> failure) {
+        doAnswer(invocation -> {
+            recordSent(invocation);
+            throw failure.get();
         }).when(senderClient).sendMessage(any(ServiceBusMessage.class));
+    }
+
+    private Void recordSent(InvocationOnMock sendMessage) {
+        sentToServiceBus.add(sendMessage.getArgument(0));
+        return null;
     }
 
     @Test
@@ -257,10 +268,7 @@ class NotificationSqsListenerTest {
 
     @Test
     void receive_shouldThrowRetryable_andCountV1AsFailed_whenAsbFailsTransiently() {
-        doAnswer(invocation -> {
-            sentToServiceBus.add(invocation.getArgument(0));
-            throw transientSendFailure();
-        }).when(senderClient).sendMessage(any(ServiceBusMessage.class));
+        givenSendFailsAfterRecording(ServiceBusFailures::transientSendFailure);
 
         assertThatThrownBy(
             () -> listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID))
@@ -273,10 +281,7 @@ class NotificationSqsListenerTest {
 
     @Test
     void receive_shouldNotRetryAndThrowNonRetryable_whenAsbFailsPermanently() {
-        doAnswer(invocation -> {
-            sentToServiceBus.add(invocation.getArgument(0));
-            throw nonTransientSendFailure();
-        }).when(senderClient).sendMessage(any(ServiceBusMessage.class));
+        givenSendFailsAfterRecording(ServiceBusFailures::nonTransientSendFailure);
 
         assertThatThrownBy(
             () -> listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID))
@@ -339,8 +344,7 @@ class NotificationSqsListenerTest {
             if (failingMessageId.equals(message.getMessageId())) {
                 throw nonTransientSendFailure();
             }
-            sentToServiceBus.add(message);
-            return null;
+            return recordSent(invocation);
         }).when(senderClient).sendMessage(any(ServiceBusMessage.class));
 
         assertThatCode(() -> listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID))
