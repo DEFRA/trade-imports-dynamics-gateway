@@ -74,7 +74,7 @@ class ProxyConfigTest {
     void configureProxy_unusableUrlWithCredentials_logsRedactedUrlWithNoPartOfTheUserInfoInTheLine(String proxyUrl) {
         ReflectionTestUtils.setField(proxyConfig, "httpProxy", proxyUrl);
 
-        List<ILoggingEvent> events = logEventsWhileConfiguringProxy();
+        List<ILoggingEvent> events = loggedBy(ProxyConfig.class, proxyConfig::configureProxy);
 
         assertThat(System.getProperty("http.proxyHost")).isNull();
         assertThat(events).hasSize(1).allSatisfy(event -> {
@@ -145,9 +145,5 @@ class ProxyConfigTest {
     void redactCredentials_leavesUrlWithoutCredentialsUnchanged() {
         assertThat(ProxyConfig.redactCredentials("http://proxy.example:3128"))
             .isEqualTo("http://proxy.example:3128");
-    }
-
-    private List<ILoggingEvent> logEventsWhileConfiguringProxy() {
-        return loggedBy(ProxyConfig.class, proxyConfig::configureProxy);
     }
 }
