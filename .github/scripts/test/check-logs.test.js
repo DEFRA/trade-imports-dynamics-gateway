@@ -104,7 +104,7 @@ describe('checkLogs', () => {
     ])
   })
 
-  test('Should quote the raw line, not undefined, for a JSON line with no message', () => {
+  test('Should quote the raw line for a JSON line with no message', () => {
     const text = '{"log.level":"INFO","http.request.method":"GET"}'
 
     const { problems } = checkOne(text)
