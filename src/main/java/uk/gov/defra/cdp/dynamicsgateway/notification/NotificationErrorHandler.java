@@ -49,7 +49,7 @@ public class NotificationErrorHandler implements ErrorHandler<Object> {
         LogFields.withTenantMessage(
                 withNotification(log.atError(), aggregateIdOf(message)),
                 NamedValuesText.of(SQS_MESSAGE_ID, sqsMessageIdOf(message)))
-            .setCause(t)
+            .setCause(classified)
             .log("Non-retryable error, message will be deleted");
     }
 

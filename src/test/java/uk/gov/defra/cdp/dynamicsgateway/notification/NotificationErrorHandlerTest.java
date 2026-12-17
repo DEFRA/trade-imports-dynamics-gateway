@@ -12,6 +12,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletionException;
 import org.springframework.messaging.Message;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -124,6 +125,25 @@ class NotificationErrorHandlerTest {
         Message<Object> msg = groupedMessage();
 
         List<ILoggingEvent> lines = loggedBy(NotificationErrorHandler.class, () -> handler.handle(msg, nonRetryable));
+
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.ERROR,
+            "Non-retryable error, message will be deleted",
+            Map.of(
+                "event.reference", DEFAULT_REFERENCE,
+                "tenant.message", "sqsMessageId " + msg.getHeaders().getId()),
+            SqsNonRetryableException.class,
+            "permanent");
+    }
+
+    @Test
+    void handle_shouldLogTheClassifiedCause_whenTheNonRetryableExceptionIsWrapped() {
+        SqsNonRetryableException nonRetryable = new SqsNonRetryableException("permanent", new RuntimeException("x"));
+        CompletionException wrapped = new CompletionException(nonRetryable);
+        Message<Object> msg = groupedMessage();
+
+        List<ILoggingEvent> lines = loggedBy(NotificationErrorHandler.class, () -> handler.handle(msg, wrapped));
 
         assertOneLineWithFieldsAndCause(
             lines,
