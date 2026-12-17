@@ -4,6 +4,7 @@ import jakarta.annotation.PostConstruct;
 import java.net.InetSocketAddress;
 import java.net.ProxySelector;
 import java.net.URI;
+import java.net.URISyntaxException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
@@ -52,10 +53,16 @@ public class ProxyConfig {
 
         } catch (IllegalArgumentException e) {
             LogFields.withTenantMessage(
-                    log.atError(), NamedValuesText.of("proxy", redactCredentials(httpProxy)))
+                    log.atError(),
+                    NamedValuesText.of(
+                        "proxy", redactCredentials(httpProxy), "reason", parseReasonOf(e)))
                 .setCause(ExceptionWithoutInput.standingInFor(e))
                 .log("Failed to parse HTTP_PROXY");
         }
+    }
+
+    private static String parseReasonOf(IllegalArgumentException e) {
+        return e.getCause() instanceof URISyntaxException syntax ? syntax.getReason() : null;
     }
 
     static String redactCredentials(String proxyUrl) {
