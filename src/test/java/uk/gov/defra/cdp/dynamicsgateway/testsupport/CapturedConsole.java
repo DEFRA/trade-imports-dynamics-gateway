@@ -1,5 +1,6 @@
 package uk.gov.defra.cdp.dynamicsgateway.testsupport;
 
+import ch.qos.logback.classic.Level;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -25,6 +26,15 @@ public final class CapturedConsole implements AutoCloseable {
 
   public static CapturedConsole captureSystemOut() {
     return new CapturedConsole();
+  }
+
+  public static CapturedConsole captureSystemOutWhileLoggerAt(
+      String loggerName, Level level, CapturedLogs.ThrowingRunnable action) throws Exception {
+    CapturedConsole console = captureSystemOut();
+    try (console) {
+      CapturedLogs.runWithLoggerAt(loggerName, level, action);
+    }
+    return console;
   }
 
   public String text() {

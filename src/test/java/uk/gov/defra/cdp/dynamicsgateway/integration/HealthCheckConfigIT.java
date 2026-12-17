@@ -4,15 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedConsole.captureSystemOut;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedConsole.captureSystemOutWhileLoggerAt;
 
 import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.web.client.TestRestTemplate;
@@ -86,20 +84,18 @@ class HealthCheckConfigIT extends IntegrationBase {
         @Test
         void healthEndpoint_shouldWriteOnlyTheHealthCheckWarning_whenAHealthCheckFails()
                 throws Exception {
-            Logger webLogger = (Logger) LoggerFactory.getLogger("org.springframework.web");
-            Level configuredLevel = webLogger.getLevel();
-            webLogger.setLevel(Level.DEBUG);
-            CapturedConsole console = captureSystemOut();
-            try (console) {
-                mockMvcWithFailingHealthCheck
-                    .perform(get("/health"))
-                    .andExpect(status().isServiceUnavailable());
-                mockMvcWithFailingHealthCheck
-                    .perform(get("/actuator/info"))
-                    .andExpect(status().isNotFound());
-            } finally {
-                webLogger.setLevel(configuredLevel);
-            }
+            CapturedConsole console =
+                captureSystemOutWhileLoggerAt(
+                    "org.springframework.web",
+                    Level.DEBUG,
+                    () -> {
+                        mockMvcWithFailingHealthCheck
+                            .perform(get("/health"))
+                            .andExpect(status().isServiceUnavailable());
+                        mockMvcWithFailingHealthCheck
+                            .perform(get("/actuator/info"))
+                            .andExpect(status().isNotFound());
+                    });
 
             assertThat(console.jsonLines())
                 .extracting(line -> line.path("url").path("path").asText())
