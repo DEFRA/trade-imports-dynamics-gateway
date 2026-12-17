@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedConsole.captureSystemOut;
 
 import com.azure.messaging.servicebus.ServiceBusMessage;
 import com.azure.messaging.servicebus.ServiceBusSenderClient;
@@ -23,17 +22,11 @@ class ExternalCallRecorderIT extends IntegrationBase {
   void theConsoleWritesTheSendLineWithTheRequestContextAndEventFieldsNested() {
     doNothing().when(senderClient).sendMessage(any(ServiceBusMessage.class));
 
-    CapturedConsole console = captureSystemOut();
-    try (console) {
-      postEvent("call-line-session", "trace-from-the-caller");
-    }
+    CapturedConsole console = consoleWhilePosting("call-line-session", "trace-from-the-caller");
 
     JsonNode send = sendLine(console);
 
-    assertThat(send.path("trace").path("id").asText()).isEqualTo("trace-from-the-caller");
-    assertThat(send.path("http").path("request").path("method").asText()).isEqualTo("POST");
-    assertThat(send.path("url").path("path").asText()).isEqualTo("/events");
-    assertThat(send.has("trace.id")).isFalse();
+    assertRequestFieldsNested(send, "trace-from-the-caller");
     assertThat(send.has("event.category")).isFalse();
     assertThat(send.path("event").path("category").asText()).isEqualTo("external-call");
     assertThat(send.path("event").path("outcome").asText()).isEqualTo("success");
@@ -46,10 +39,7 @@ class ExternalCallRecorderIT extends IntegrationBase {
         .when(senderClient)
         .sendMessage(any(ServiceBusMessage.class));
 
-    CapturedConsole console = captureSystemOut();
-    try (console) {
-      postEvent("call-line-session", "trace-of-a-failed-send");
-    }
+    CapturedConsole console = consoleWhilePosting("call-line-session", "trace-of-a-failed-send");
 
     JsonNode failedSend = sendLine(console);
 

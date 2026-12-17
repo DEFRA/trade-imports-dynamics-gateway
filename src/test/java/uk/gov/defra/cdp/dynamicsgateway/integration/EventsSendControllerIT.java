@@ -81,13 +81,9 @@ class EventsSendControllerIT extends IntegrationBase {
 
     @Test
     void post_shouldWriteTheReceivedLineWithTheBareReferenceAndTheRequestFieldsNested() {
-        // Given
-        CapturedConsole console = CapturedConsole.captureSystemOut();
-
         // When
-        try (console) {
-            postEvent(EVENTS_SEND_AGGREGATE_ID, "trace-of-the-received-line");
-        }
+        CapturedConsole console =
+            consoleWhilePosting(EVENTS_SEND_AGGREGATE_ID, "trace-of-the-received-line");
 
         // Then
         JsonNode received = console
@@ -95,12 +91,8 @@ class EventsSendControllerIT extends IntegrationBase {
             .orElseThrow(() -> new AssertionError("No console line for the received event"));
         assertThat(received.path("event").path("reference").asText())
             .isEqualTo("GBN-AG-26-EVENTS-SEND-IT");
-        assertThat(received.path("trace").path("id").asText()).isEqualTo("trace-of-the-received-line");
-        assertThat(received.path("http").path("request").path("method").asText()).isEqualTo("POST");
-        assertThat(received.path("url").path("path").asText()).isEqualTo("/events");
         assertThat(received.has("event.reference")).isFalse();
-        assertThat(received.has("trace.id")).isFalse();
-        assertThat(received.has("url.path")).isFalse();
+        assertRequestFieldsNested(received, "trace-of-the-received-line");
     }
 
     @ParameterizedTest(name = "{0}")

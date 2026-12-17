@@ -1,5 +1,7 @@
 package uk.gov.defra.cdp.dynamicsgateway.integration;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.azure.core.amqp.AmqpRetryOptions;
 import com.azure.core.amqp.exception.AmqpErrorCondition;
 import com.azure.core.amqp.exception.AmqpException;
@@ -8,6 +10,7 @@ import com.azure.messaging.servicebus.ServiceBusReceivedMessage;
 import com.azure.messaging.servicebus.ServiceBusReceiverClient;
 import com.azure.messaging.servicebus.ServiceBusSessionReceiverClient;
 import com.azure.messaging.servicebus.models.ServiceBusReceiveMode;
+import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -29,6 +32,7 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.mssqlserver.MSSQLServerContainer;
 import org.testcontainers.utility.MountableFile;
+import uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedConsole;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("integration-test")
@@ -77,6 +81,23 @@ public abstract class IntegrationBase {
         HttpHeaders headers = new HttpHeaders();
         headers.set("x-cdp-request-id", traceId);
         return postEvent(aggregateId, headers);
+    }
+
+    CapturedConsole consoleWhilePosting(String aggregateId, String traceId) {
+        CapturedConsole console = CapturedConsole.captureSystemOut();
+        try (console) {
+            postEvent(aggregateId, traceId);
+        }
+        return console;
+    }
+
+    static void assertRequestFieldsNested(JsonNode line, String traceId) {
+        assertThat(line.path("trace").path("id").asText()).isEqualTo(traceId);
+        assertThat(line.path("http").path("request").path("method").asText()).isEqualTo("POST");
+        assertThat(line.path("url").path("path").asText()).isEqualTo("/events");
+        assertThat(line.has("trace.id")).isFalse();
+        assertThat(line.has("http.request.method")).isFalse();
+        assertThat(line.has("url.path")).isFalse();
     }
 
     private ResponseEntity<String> postEvent(String aggregateId, HttpHeaders headers) {
