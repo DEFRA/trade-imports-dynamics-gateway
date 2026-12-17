@@ -104,7 +104,7 @@ class EcsEventEncoderTest {
   }
 
   @Test
-  void encode_shouldNestTheMdcEntriesWithAMappedPrefix_andShareOneObjectPerFirstSegment()
+  void encode_shouldNestTheMdcEntriesAndKeyValuePairsWithAMappedPrefix_andShareOneObjectPerFirstSegment()
       throws IOException {
     MDC.put(TRACE_ID, "trace-from-the-caller");
     MDC.put("tenant.id", "5900001");
@@ -175,7 +175,7 @@ class EcsEventEncoderTest {
   }
 
   @Test
-  void encode_shouldWriteTheThrowablesErrorFieldsOnce_whenErrorKeyValuePairsAreAlsoGiven()
+  void encode_shouldWriteTheThrowablesErrorMessageOnce_whenAnErrorMessageKeyValuePairIsAlsoGiven()
       throws IOException {
     ILoggingEvent event =
         logged(
