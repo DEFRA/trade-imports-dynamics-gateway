@@ -1,6 +1,7 @@
 package uk.gov.defra.cdp.dynamicsgateway.notification;
 
 import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.ASB_MESSAGE_ID;
+import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.SQS_MESSAGE_ID;
 import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.withNotification;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -17,6 +18,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
 import uk.gov.defra.cdp.dynamicsgateway.events.QueueMessageSender;
@@ -94,11 +96,13 @@ public class NotificationSqsListener {
             @Header(name = SqsHeaders.MessageSystemAttributes.SQS_MESSAGE_DEDUPLICATION_ID_HEADER,
                 required = false) String deduplicationId,
             @Header(name = SqsHeaders.MessageSystemAttributes.SQS_APPROXIMATE_RECEIVE_COUNT,
-                required = false) String receiveCount) {
+                required = false) String receiveCount,
+            @Header(MessageHeaders.ID) UUID sqsMessageId) {
 
         LogFields.withTenantMessage(
                 withNotification(log.atInfo(), aggregateId),
                 NamedValuesText.of(
+                    SQS_MESSAGE_ID, sqsMessageId,
                     "deduplicationId", deduplicationId,
                     "receiveCount", receiveCount,
                     "bodyLength", body != null ? body.length() : 0))
