@@ -112,12 +112,22 @@ public final class CapturedLogs {
 
   public static void assertLogsStandInFor(
       ILoggingEvent line, Class<? extends Throwable> original) {
-    String message = "Exception whose message can quote its input: " + original.getName();
+    String message = standInMessageFor(original);
     assertCause(line, ExceptionWithoutInput.class, message);
     assertThat(line.getThrowableProxy().getCause()).isNull();
     JsonNode written = asWrittenByEcsEncoder(line);
     assertThat(written.path("error.type").asText()).isEqualTo(original.getName());
     assertThat(written.path("error.message").asText()).isEqualTo(message);
+  }
+
+  public static void assertLogsStandInAsCauseFor(
+      JsonNode writtenLine, Class<? extends Throwable> original) {
+    assertThat(writtenLine.path("error.stack_trace").asText())
+        .contains("Caused by: " + original.getName() + ": " + standInMessageFor(original));
+  }
+
+  private static String standInMessageFor(Class<? extends Throwable> original) {
+    return "Exception whose message can quote its input: " + original.getName();
   }
 
   public static Map<String, Object> keyValues(ILoggingEvent event) {

@@ -12,6 +12,7 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFields;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertLogsStandInAsCauseFor;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.asWrittenByEcsEncoder;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
@@ -24,6 +25,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.azure.messaging.servicebus.ServiceBusMessage;
 import com.azure.messaging.servicebus.ServiceBusSenderClient;
+import com.fasterxml.jackson.core.JsonParseException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -219,9 +221,7 @@ class NotificationSqsListenerTest {
 
         assertThat(discardLine.path("error.type").asText()).isEqualTo(SqsNonRetryableException.class.getName());
         assertThat(discardLine.path("error.message").asText()).isEqualTo("Message body is not valid JSON");
-        assertThat(discardLine.path("error.stack_trace").asText())
-            .contains("Caused by: com.fasterxml.jackson.core.JsonParseException: "
-                + "Exception whose message can quote its input: com.fasterxml.jackson.core.JsonParseException");
+        assertLogsStandInAsCauseFor(discardLine, JsonParseException.class);
         assertThat(discardLine.toString()).doesNotContain("Alice").doesNotContain("High Street");
     }
 
