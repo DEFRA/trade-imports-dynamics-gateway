@@ -47,7 +47,7 @@ class PimsEventMapperV2Test {
 
     @Test
     void map_shouldStampV2SchemaVersionAndUriAndKeepTheIncomingCorrelationId() {
-        OutboxEventMetadata metadata = new OutboxEventMetadata("corr-1", "1.0", "https://schema.url");
+        OutboxEventMetadata metadata = new OutboxEventMetadata("corr-1", "1.0.0", "https://schema.url");
         OutboxEvent event = eventWithMetadata(metadata);
 
         PimsEventV2 result = mapper.map(event);
@@ -68,7 +68,7 @@ class PimsEventMapperV2Test {
         ReferencedDocument refDoc = new ReferencedDocument(
             "GBN1", "https://refdata.tbc.defra.gov.uk/gbn-ag-document-types", "ZZZ", "GBHC1234567890", "2026-09-10");
         ExchangedDocument doc = new ExchangedDocument(
-            "id-1", "trader-id", "SUBMITTED", 2, "2026-09-10", null, List.of(refDoc));
+            "id-1", "trader-id", "SUBMITTED", "2", "2026-09-10", null, List.of(refDoc));
         OutboxEvent event = eventWithData(new GbnAgData("m", "t", doc, null));
 
         var pimsDoc = mapper.map(event).data().exchangedDocument();
@@ -85,7 +85,7 @@ class PimsEventMapperV2Test {
             "https://refdata.tbc.defra.gov.uk/clause/II.1");
         Clause transport = new Clause("II.2", "Transport conditions were met.", null);
         ExchangedDocument doc = new ExchangedDocument(
-            "id-1", "trader-id", "SUBMITTED", 2, "2026-09-10",
+            "id-1", "trader-id", "SUBMITTED", "2", "2026-09-10",
             new Authentication(List.of(attestation, transport)), null);
         OutboxEvent event = eventWithData(new GbnAgData("m", "t", doc, null));
 
@@ -104,7 +104,7 @@ class PimsEventMapperV2Test {
     @Test
     void map_shouldHandleNullFirstSignatoryAuthentication() {
         ExchangedDocument doc = new ExchangedDocument(
-            "id-1", "trader-id", "SUBMITTED", 2, "2026-09-10", null, null);
+            "id-1", "trader-id", "SUBMITTED", "2", "2026-09-10", null, null);
         OutboxEvent event = eventWithData(new GbnAgData("m", "t", doc, null));
 
         assertThat(mapper.map(event).data().exchangedDocument().firstSignatoryAuthentication())

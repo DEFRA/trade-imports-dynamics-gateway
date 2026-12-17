@@ -14,7 +14,7 @@
       "identifier" : "GBN-AG-26-7K8M2P",
       "traderAssignedId" : "Imports456_GB",
       "notificationStatusCode" : "SUBMITTED",
-      "versionId" : 1,
+      "versionId" : "1",
       "issueDateTime" : "2026-05-21T10:15:00Z",
       "issuer" : {
         "name" : "Animal and Plant Health Agency",
@@ -165,7 +165,7 @@
         "partyRoleCode" : null,
         "partyTypeCode" : [ {
           "value" : "COMMERCIAL",
-          "urlId" : "https://traces-codelists.ec.europa.eu/operator_activity_type",
+          "urlId" : "https://refdata.tbc.defra.gov.uk/gbn-ag-transporter-types",
           "name" : null
         } ],
         "postalAddress" : {
@@ -217,6 +217,7 @@
         },
         "transportContractRelatedReferencedDocument" : [ {
           "typeCode" : "730",
+          "urlId" : "https://refdata.tbc.defra.gov.uk/gbn-ag-document-types",
           "relationshipTypeCode" : null,
           "identifier" : "CMR-2026-884721",
           "issueDateTime" : null

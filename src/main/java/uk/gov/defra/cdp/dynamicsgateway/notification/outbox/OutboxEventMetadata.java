@@ -6,5 +6,5 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 public record OutboxEventMetadata(
     String correlationId,
     String schemaVersion,
-    String schemaUrl
+    String schemaUri
 ) {}
