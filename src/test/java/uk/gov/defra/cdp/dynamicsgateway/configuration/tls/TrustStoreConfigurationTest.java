@@ -49,7 +49,7 @@ fA==
 """.trim();
 
     @Test
-    void customSslContext_shouldUseDefaultTrustStore_whenNoCertProvided() {
+    void customSslContext_shouldBuildATlsContextAndLogNoCustomCertificates_whenNoCertProvided() {
         TrustStoreConfiguration config = new TrustStoreConfiguration(new CertificateLoader(null));
         AtomicReference<SSLContext> sslContext = new AtomicReference<>();
 
