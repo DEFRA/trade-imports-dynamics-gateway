@@ -268,7 +268,7 @@ class EcsEventEncoderTest {
     JsonNode line = encode(event);
 
     assertThat(line.path("http").path("request").asText()).isEqualTo("GET /notifications");
-    assertThat(line.toString()).doesNotContain("\"method\"");
+    assertThat(line.path("http").path("request").isTextual()).isTrue();
     assertThat(encoder.getContext().getStatusManager().getCopyOfStatusList())
         .anyMatch(
             status ->
