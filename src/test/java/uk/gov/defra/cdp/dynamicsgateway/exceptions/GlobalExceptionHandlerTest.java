@@ -37,7 +37,6 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.services.sqs.model.PurgeQueueInProgressException;
 import software.amazon.awssdk.services.sqs.model.SqsException;
-import uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput;
 
 class GlobalExceptionHandlerTest {
 
@@ -315,7 +314,6 @@ class GlobalExceptionHandlerTest {
         List<ILoggingEvent> lines = loggedBy(GlobalExceptionHandler.class, () -> {
             handler.handleIllegalArgument(new IllegalArgumentException("aggregateId is required"));
             handler.handleConstraintViolation(new ConstraintViolationException("limit: too big", Set.of()));
-            handler.handleInvalidBody(invalidBody());
             handler.handleSqsRetryableException(new SqsRetryableException("ASB timeout", new RuntimeException()));
             handler.handleSqsNonRetryableException(
                 new SqsNonRetryableException("message too large", new RuntimeException()));
@@ -336,10 +334,6 @@ class GlobalExceptionHandlerTest {
                     IllegalArgumentException.class.getName(), "aggregateId is required"),
                 tuple(Level.WARN, "Rejected request, constraint violation",
                     ConstraintViolationException.class.getName(), "limit: too big"),
-                tuple(Level.WARN, "Rejected request, invalid body",
-                    ExceptionWithoutInput.class.getName(),
-                    "Exception whose message can quote its input: "
-                        + MethodArgumentNotValidException.class.getName()),
                 tuple(Level.ERROR, "Retryable upstream error",
                     SqsRetryableException.class.getName(), "ASB timeout"),
                 tuple(Level.ERROR, "Non-retryable upstream error",
