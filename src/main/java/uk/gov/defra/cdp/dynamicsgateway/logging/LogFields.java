@@ -35,6 +35,18 @@ public final class LogFields {
     return reference == null ? line : line.addKeyValue(EVENT_REFERENCE, reference);
   }
 
+  /**
+   * Adds the failure's class to the line as its error type, and the failure's message as its error
+   * message unless the message is null.
+   */
+  public static LoggingEventBuilder withErrorTypeAndMessage(
+      LoggingEventBuilder line, Throwable failure) {
+    line.addKeyValue(ERROR_TYPE, failure.getClass().getName());
+    return failure.getMessage() == null
+        ? line
+        : line.addKeyValue(ERROR_MESSAGE, failure.getMessage());
+  }
+
   /** Adds the text to the line as its tenant message, unless the text is null. */
   public static LoggingEventBuilder withTenantMessage(
       LoggingEventBuilder line, String tenantMessage) {

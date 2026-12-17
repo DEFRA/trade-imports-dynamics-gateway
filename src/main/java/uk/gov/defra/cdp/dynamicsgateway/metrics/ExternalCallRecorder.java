@@ -134,10 +134,7 @@ public class ExternalCallRecorder {
             .addKeyValue(LogFields.EVENT_OUTCOME, outcome)
             .addKeyValue(LogFields.EVENT_DURATION, elapsed.toNanos());
     if (cause != null) {
-      line.addKeyValue(LogFields.ERROR_TYPE, cause.getClass().getName());
-      if (cause.getMessage() != null) {
-        line.addKeyValue(LogFields.ERROR_MESSAGE, cause.getMessage());
-      }
+      LogFields.withErrorTypeAndMessage(line, cause);
     }
     line.log(message);
   }
