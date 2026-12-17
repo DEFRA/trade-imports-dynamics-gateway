@@ -80,7 +80,7 @@ fA==
 
         ILoggingEvent added = lines.get(lines.size() - 2);
         assertThat(added.getFormattedMessage()).isEqualTo("Added certificate to custom trust store");
-        assertThat(keyValues(added)).isEqualTo(Map.of("tenant.message", "alias TRUSTSTORE_CDP_ROOT_CA"));
+        assertThat(keyValues(added)).isEqualTo(Map.of("tenant.message", "certificateAlias TRUSTSTORE_CDP_ROOT_CA"));
         ILoggingEvent initialised = lines.getLast();
         assertThat(initialised.getFormattedMessage()).isEqualTo("Custom SSL context initialized");
         assertThat(keyValues(initialised)).isEqualTo(Map.of("tenant.message", "customCertificates 1"));
