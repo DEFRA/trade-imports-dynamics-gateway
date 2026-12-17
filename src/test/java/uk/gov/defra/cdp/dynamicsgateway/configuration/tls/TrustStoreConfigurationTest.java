@@ -6,7 +6,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFields;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.linesSaying;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
 import ch.qos.logback.classic.Level;
@@ -57,9 +58,11 @@ fA==
             loggedBy(TrustStoreConfiguration.class, () -> sslContext.set(config.customSslContext()));
 
         assertThat(sslContext.get().getProtocol()).isEqualTo("TLS");
-        ILoggingEvent initialised = lines.getLast();
-        assertThat(initialised.getFormattedMessage()).isEqualTo("Custom SSL context initialized");
-        assertThat(keyValues(initialised)).isEqualTo(Map.of("tenant.message", "customCertificates 0"));
+        assertOneLineWithFields(
+            linesSaying(lines, "Custom SSL context initialized"),
+            Level.INFO,
+            "Custom SSL context initialized",
+            Map.of("tenant.message", "customCertificates 0"));
     }
 
     @Test
@@ -78,12 +81,16 @@ fA==
         List<ILoggingEvent> lines =
             loggedBy(TrustStoreConfiguration.class, Level.DEBUG, config::customSslContext);
 
-        ILoggingEvent added = lines.get(lines.size() - 2);
-        assertThat(added.getFormattedMessage()).isEqualTo("Added certificate to custom trust store");
-        assertThat(keyValues(added)).isEqualTo(Map.of("tenant.message", "certificateAlias TRUSTSTORE_CDP_ROOT_CA"));
-        ILoggingEvent initialised = lines.getLast();
-        assertThat(initialised.getFormattedMessage()).isEqualTo("Custom SSL context initialized");
-        assertThat(keyValues(initialised)).isEqualTo(Map.of("tenant.message", "customCertificates 1"));
+        assertOneLineWithFields(
+            linesSaying(lines, "Added certificate to custom trust store"),
+            Level.DEBUG,
+            "Added certificate to custom trust store",
+            Map.of("tenant.message", "certificateAlias TRUSTSTORE_CDP_ROOT_CA"));
+        assertOneLineWithFields(
+            linesSaying(lines, "Custom SSL context initialized"),
+            Level.INFO,
+            "Custom SSL context initialized",
+            Map.of("tenant.message", "customCertificates 1"));
     }
 
     @Test

@@ -72,6 +72,10 @@ public final class CapturedLogs {
     }
   }
 
+  public static List<ILoggingEvent> linesSaying(List<ILoggingEvent> events, String message) {
+    return events.stream().filter(event -> event.getFormattedMessage().equals(message)).toList();
+  }
+
   public static ILoggingEvent assertOneLineWithFields(
       List<ILoggingEvent> events, Level level, String formattedMessage, Map<String, Object> fields) {
     ILoggingEvent event = assertOneLine(events, level, formattedMessage);

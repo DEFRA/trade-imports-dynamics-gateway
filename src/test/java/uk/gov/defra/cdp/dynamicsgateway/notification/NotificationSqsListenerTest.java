@@ -16,6 +16,7 @@ import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertLo
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.asWrittenByEcsEncoder;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.linesSaying;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ServiceBusFailures.nonTransientSendFailure;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ServiceBusFailures.transientSendFailure;
@@ -393,10 +394,6 @@ class NotificationSqsListenerTest {
         assertThat(keyValues(drop)).isEqualTo(Map.of(
             "event.reference", REFERENCE,
             "tenant.message", "eventType uk.gov.defra.unknown.SomeInternalEvent"));
-    }
-
-    private static List<ILoggingEvent> linesSaying(List<ILoggingEvent> lines, String message) {
-        return lines.stream().filter(line -> line.getFormattedMessage().equals(message)).toList();
     }
 
     private JsonNode discardLineFor(SqsNonRetryableException thrown) {
