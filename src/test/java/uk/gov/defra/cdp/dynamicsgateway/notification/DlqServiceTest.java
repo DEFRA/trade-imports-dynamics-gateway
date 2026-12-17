@@ -7,7 +7,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static uk.gov.defra.cdp.dynamicsgateway.notification.OutboxEventFixtures.DEFAULT_REFERENCE;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertLogsStandInFor;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFields;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.DLQ_ARN;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.DLQ_URL;
@@ -16,11 +20,13 @@ import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.GROUP_ID;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import com.fasterxml.jackson.core.JsonParseException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
@@ -117,12 +123,23 @@ class DlqServiceTest {
         sqs.stubChangeVisibilityBatch();
 
         // When
-        DlqListResponse response = service(DLQ_URL).list(10);
+        AtomicReference<DlqListResponse> listed = new AtomicReference<>();
+        List<ILoggingEvent> lines =
+            loggedBy(EventEnvelope.class, () -> listed.set(service(DLQ_URL).list(10)));
+        DlqListResponse response = listed.get();
 
         // Then
         assertThat(response.messages().getFirst().id()).isEqualTo("dedup-7");
         assertThat(response.messages().getFirst().deduplicationId()).isEqualTo("dedup-7");
         assertThat(response.messages().getFirst().body()).isEqualTo("not-json");
+        ILoggingEvent line =
+            assertOneLine(lines, Level.WARN, "Could not parse body to read eventId");
+        assertThat(keyValues(line))
+            .isEqualTo(
+                Map.of(
+                    "event.reference", DEFAULT_REFERENCE,
+                    "tenant.message", "deduplicationId dedup-7"));
+        assertLogsStandInFor(line, JsonParseException.class);
     }
 
     @Test
