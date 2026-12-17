@@ -6,6 +6,7 @@ import java.net.ProxySelector;
 import java.net.URI;
 import java.net.URISyntaxException;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.spi.LoggingEventBuilder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput;
@@ -53,12 +54,17 @@ public class ProxyConfig {
 
         } catch (IllegalArgumentException e) {
             LogFields.withTenantMessage(
-                    log.atError(),
-                    NamedValuesText.of(
-                        "proxy", redactCredentials(httpProxy), "reason", parseReasonOf(e)))
+                    withParseReason(log.atError(), e),
+                    NamedValuesText.of("proxy", redactCredentials(httpProxy)))
                 .setCause(ExceptionWithoutInput.standingInFor(e))
                 .log("Failed to parse HTTP_PROXY");
         }
+    }
+
+    private static LoggingEventBuilder withParseReason(
+        LoggingEventBuilder line, IllegalArgumentException e) {
+        String reason = parseReasonOf(e);
+        return reason == null ? line : line.addKeyValue(LogFields.EVENT_REASON, reason);
     }
 
     private static String parseReasonOf(IllegalArgumentException e) {

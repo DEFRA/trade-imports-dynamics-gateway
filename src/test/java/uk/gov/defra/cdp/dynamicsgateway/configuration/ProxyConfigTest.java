@@ -19,6 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
+import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
 
 class ProxyConfigTest {
 
@@ -95,8 +96,8 @@ class ProxyConfigTest {
         ILoggingEvent line = assertOneLine(events, Level.ERROR, "Failed to parse HTTP_PROXY");
         assertThat(keyValues(line))
             .isEqualTo(Map.of(
-                "tenant.message",
-                "proxy http://***@proxy example:3128, reason Illegal character in authority"));
+                LogFields.EVENT_REASON, "Illegal character in authority",
+                LogFields.TENANT_MESSAGE, "proxy http://***@proxy example:3128"));
         assertLogsStandInFor(line, IllegalArgumentException.class);
     }
 
