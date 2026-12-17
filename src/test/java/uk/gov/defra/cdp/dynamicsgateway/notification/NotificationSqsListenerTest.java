@@ -255,25 +255,33 @@ class NotificationSqsListenerTest {
 
     @Test
     void receive_shouldThrowRetryable_andCountV1AsFailed_whenAsbFailsTransiently() {
-        doThrow(transientSendFailure()).when(senderClient).sendMessage(any(ServiceBusMessage.class));
+        doAnswer(invocation -> {
+            sentToServiceBus.add(invocation.getArgument(0));
+            throw transientSendFailure();
+        }).when(senderClient).sendMessage(any(ServiceBusMessage.class));
 
         assertThatThrownBy(
             () -> listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT))
             .isInstanceOf(SqsRetryableException.class);
 
         verify(senderClient, times(1)).sendMessage(any(ServiceBusMessage.class));
+        assertPublished(payloadFor(VALID_BODY, "0.1.0"), messageIdFor(DEDUP_ID, "0.1.0"));
         assertForwardedAndFailed(List.of(), List.of("0.1.0"));
     }
 
     @Test
     void receive_shouldNotRetryAndThrowNonRetryable_whenAsbFailsPermanently() {
-        doThrow(nonTransientSendFailure()).when(senderClient).sendMessage(any(ServiceBusMessage.class));
+        doAnswer(invocation -> {
+            sentToServiceBus.add(invocation.getArgument(0));
+            throw nonTransientSendFailure();
+        }).when(senderClient).sendMessage(any(ServiceBusMessage.class));
 
         assertThatThrownBy(
             () -> listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT))
             .isInstanceOf(SqsNonRetryableException.class);
 
         verify(senderClient, times(1)).sendMessage(any(ServiceBusMessage.class));
+        assertPublished(payloadFor(VALID_BODY, "0.1.0"), messageIdFor(DEDUP_ID, "0.1.0"));
         assertForwardedAndFailed(List.of(), List.of("0.1.0"));
     }
 
