@@ -28,7 +28,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
@@ -118,21 +117,21 @@ class DlqServiceTest {
 
     @Test
     void list_fallsBackToDeduplicationId_whenBodyIsNotParseableJson() {
-        // Given
-        sqs.stubReceive(sqs.batch(sqs.message("dedup-7", BODY_HOLDING_A_NAME, 3, "rh-1")), EMPTY);
-        sqs.stubGetCount("1");
-        sqs.stubChangeVisibilityBatch();
+        givenOneMessageOnDlqWithABodyHoldingAName();
 
-        // When
-        AtomicReference<DlqListResponse> listed = new AtomicReference<>();
-        List<ILoggingEvent> lines =
-            loggedBy(DlqService.class, () -> listed.set(service(DLQ_URL).list(10)));
-        DlqListResponse response = listed.get();
+        DlqListResponse response = service(DLQ_URL).list(10);
 
-        // Then
         assertThat(response.messages().getFirst().id()).isEqualTo("dedup-7");
         assertThat(response.messages().getFirst().deduplicationId()).isEqualTo("dedup-7");
         assertThat(response.messages().getFirst().body()).isEqualTo(BODY_HOLDING_A_NAME);
+    }
+
+    @Test
+    void list_shouldLogTheParseFailureWithTheReferenceAndDeduplicationIdAndNoPartOfTheBody_whenBodyIsNotParseableJson() {
+        givenOneMessageOnDlqWithABodyHoldingAName();
+
+        List<ILoggingEvent> lines = loggedBy(DlqService.class, () -> service(DLQ_URL).list(10));
+
         String parseFailure = "Could not parse body to read eventId";
         ILoggingEvent line =
             assertOneLine(linesSaying(lines, parseFailure), Level.WARN, parseFailure);
@@ -146,6 +145,12 @@ class DlqServiceTest {
             .doesNotContain("Alice")
             .doesNotContain("Example")
             .doesNotContain("High Street");
+    }
+
+    private void givenOneMessageOnDlqWithABodyHoldingAName() {
+        sqs.stubReceive(sqs.batch(sqs.message("dedup-7", BODY_HOLDING_A_NAME, 3, "rh-1")), EMPTY);
+        sqs.stubGetCount("1");
+        sqs.stubChangeVisibilityBatch();
     }
 
     @Test
