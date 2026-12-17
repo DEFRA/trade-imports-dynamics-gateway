@@ -34,13 +34,13 @@ public class NotificationErrorHandler implements ErrorHandler<Object> {
 
     @Override
     public void handle(Message<Object> message, Throwable t) {
-        Throwable classified = findClassifiedCause(t);
-        if (classified instanceof SqsRetryableException retryableException) {
+        Throwable loggedCause = loggedCauseOf(t);
+        if (loggedCause instanceof SqsRetryableException retryableException) {
             retryCounter.increment();
             LogFields.withTenantMessage(
                     withNotification(log.atWarn(), aggregateIdOf(message)),
                     NamedValuesText.of(SQS_MESSAGE_ID, sqsMessageIdOf(message)))
-                .setCause(classified)
+                .setCause(loggedCause)
                 .log("Retryable error, message left for retry");
             throw retryableException;
         }
@@ -49,11 +49,11 @@ public class NotificationErrorHandler implements ErrorHandler<Object> {
         LogFields.withTenantMessage(
                 withNotification(log.atError(), aggregateIdOf(message)),
                 NamedValuesText.of(SQS_MESSAGE_ID, sqsMessageIdOf(message)))
-            .setCause(classified)
+            .setCause(loggedCause)
             .log("Non-retryable error, message will be deleted");
     }
 
-    private Throwable findClassifiedCause(Throwable t) {
+    private Throwable loggedCauseOf(Throwable t) {
         Throwable current = t;
         while (current != null) {
             if (current instanceof SqsRetryableException || current instanceof SqsNonRetryableException) {
