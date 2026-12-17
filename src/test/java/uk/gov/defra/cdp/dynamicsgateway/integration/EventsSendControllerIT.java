@@ -81,11 +81,9 @@ class EventsSendControllerIT extends IntegrationBase {
 
     @Test
     void post_shouldWriteTheReceivedLineWithTheBareReferenceAndTheRequestFieldsNested() {
-        // When
         CapturedConsole console =
             consoleWhilePosting(EVENTS_SEND_AGGREGATE_ID, "trace-of-the-received-line");
 
-        // Then
         JsonNode received = console
             .firstJsonLineWithMessage("Received event for forwarding to Azure Service Bus")
             .orElseThrow(() -> new AssertionError("No console line for the received event"));
