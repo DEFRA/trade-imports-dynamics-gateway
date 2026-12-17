@@ -18,8 +18,8 @@ import org.slf4j.event.KeyValuePair;
  * <p>Written nested, one object for each dot in the key, with keys that share a first segment
  * sharing one object ({@code http.response.status_code} is written as
  * {@code "http":{"response":{"status_code":200}}}): every MDC entry and key-value pair whose key
- * starts with {@code event.}, {@code tenant.}, {@code user.}, {@code http.}, {@code url.} or
- * {@code trace.}; the {@code error.code} key-value pair; the service name as
+ * starts with {@code event.}, {@code tenant.}, {@code user.}, {@code http.}, {@code url.},
+ * {@code server.} or {@code trace.}; the {@code error.code} key-value pair; the service name as
  * {@code event.dataset}; and the logger and thread names as {@code log.logger} and
  * {@code process.thread.name}. Nothing is written both flat and nested.
  *
@@ -122,7 +122,8 @@ public class EcsEventEncoder extends EcsEncoder {
   }
 
   private static boolean isNested(String key) {
-    Set<String> nestedPrefixes = Set.of("event.", "tenant.", "user.", "http.", "url.", "trace.");
+    Set<String> nestedPrefixes =
+        Set.of("event.", "tenant.", "user.", "http.", "url.", "server.", "trace.");
     return "error.code".equals(key) || nestedPrefixes.stream().anyMatch(key::startsWith);
   }
 
