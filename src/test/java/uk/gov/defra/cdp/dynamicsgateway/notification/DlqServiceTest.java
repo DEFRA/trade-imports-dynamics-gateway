@@ -8,10 +8,12 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.defra.cdp.dynamicsgateway.notification.OutboxEventFixtures.DEFAULT_REFERENCE;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.asWrittenByEcsEncoder;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertLogsStandInFor;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFields;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.linesSaying;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.DLQ_ARN;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.DLQ_URL;
@@ -42,6 +44,8 @@ import uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs;
 
 @ExtendWith(MockitoExtension.class)
 class DlqServiceTest {
+
+    private static final String BODY_HOLDING_A_NAME = "Alice Example, 1 High Street";
 
     @Mock
     private SqsAsyncClient sqsAsyncClient;
@@ -115,31 +119,33 @@ class DlqServiceTest {
     @Test
     void list_fallsBackToDeduplicationId_whenBodyIsNotParseableJson() {
         // Given
-        // A message can land on the DLQ precisely because its body is not valid JSON, so idOf() must
-        // fall back to the MessageDeduplicationId when EventEnvelope.eventId() hits its parse-failure
-        // branch rather than propagating the JsonProcessingException.
-        sqs.stubReceive(sqs.batch(sqs.message("dedup-7", "not-json", 3, "rh-1")), EMPTY);
+        sqs.stubReceive(sqs.batch(sqs.message("dedup-7", BODY_HOLDING_A_NAME, 3, "rh-1")), EMPTY);
         sqs.stubGetCount("1");
         sqs.stubChangeVisibilityBatch();
 
         // When
         AtomicReference<DlqListResponse> listed = new AtomicReference<>();
         List<ILoggingEvent> lines =
-            loggedBy(EventEnvelope.class, () -> listed.set(service(DLQ_URL).list(10)));
+            loggedBy(DlqService.class, () -> listed.set(service(DLQ_URL).list(10)));
         DlqListResponse response = listed.get();
 
         // Then
         assertThat(response.messages().getFirst().id()).isEqualTo("dedup-7");
         assertThat(response.messages().getFirst().deduplicationId()).isEqualTo("dedup-7");
-        assertThat(response.messages().getFirst().body()).isEqualTo("not-json");
+        assertThat(response.messages().getFirst().body()).isEqualTo(BODY_HOLDING_A_NAME);
+        String parseFailure = "Could not parse body to read eventId";
         ILoggingEvent line =
-            assertOneLine(lines, Level.WARN, "Could not parse body to read eventId");
+            assertOneLine(linesSaying(lines, parseFailure), Level.WARN, parseFailure);
         assertThat(keyValues(line))
             .isEqualTo(
                 Map.of(
                     "event.reference", DEFAULT_REFERENCE,
                     "tenant.message", "deduplicationId dedup-7"));
         assertLogsStandInFor(line, JsonParseException.class);
+        assertThat(asWrittenByEcsEncoder(line).toString())
+            .doesNotContain("Alice")
+            .doesNotContain("Example")
+            .doesNotContain("High Street");
     }
 
     @Test

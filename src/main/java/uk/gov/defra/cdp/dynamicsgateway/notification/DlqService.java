@@ -1,5 +1,8 @@
 package uk.gov.defra.cdp.dynamicsgateway.notification;
 
+import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.withNotification;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.annotation.Timed;
 import java.util.ArrayList;
@@ -13,6 +16,7 @@ import software.amazon.awssdk.services.sqs.model.Message;
 import software.amazon.awssdk.services.sqs.model.MessageSystemAttributeName;
 import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
 import uk.gov.defra.cdp.dynamicsgateway.configuration.NotificationSqsConfig;
+import uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput;
 import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
 import uk.gov.defra.cdp.dynamicsgateway.logging.NamedValuesText;
 
@@ -132,12 +136,18 @@ public class DlqService {
     private String idOf(Message message) {
         String deduplicationId =
             message.attributes().get(MessageSystemAttributeName.MESSAGE_DEDUPLICATION_ID);
-        return EventEnvelope.eventId(
-                objectMapper,
-                message.body(),
-                message.attributes().get(MessageSystemAttributeName.MESSAGE_GROUP_ID),
-                deduplicationId)
-            .orElse(deduplicationId);
+        try {
+            return EventEnvelope.eventId(objectMapper, message.body()).orElse(deduplicationId);
+        } catch (JsonProcessingException e) {
+            LogFields.withTenantMessage(
+                    withNotification(
+                        log.atWarn(),
+                        message.attributes().get(MessageSystemAttributeName.MESSAGE_GROUP_ID)),
+                    NamedValuesText.of("deduplicationId", deduplicationId))
+                .setCause(ExceptionWithoutInput.standingInFor(e))
+                .log("Could not parse body to read eventId");
+            return deduplicationId;
+        }
     }
 
     private int receiveCount(Message message) {
