@@ -38,8 +38,6 @@ import org.slf4j.event.KeyValuePair;
  */
 public class EcsEventEncoder extends EcsEncoder {
 
-  private static final Set<String> NESTED_PREFIXES =
-      Set.of("event.", "tenant.", "user.", "http.", "url.", "trace.");
   private static final String DATASET_KEY = "event.dataset";
 
   private String serviceName;
@@ -124,7 +122,8 @@ public class EcsEventEncoder extends EcsEncoder {
   }
 
   private static boolean isNested(String key) {
-    return "error.code".equals(key) || NESTED_PREFIXES.stream().anyMatch(key::startsWith);
+    Set<String> nestedPrefixes = Set.of("event.", "tenant.", "user.", "http.", "url.", "trace.");
+    return "error.code".equals(key) || nestedPrefixes.stream().anyMatch(key::startsWith);
   }
 
   @SuppressWarnings("unchecked")
