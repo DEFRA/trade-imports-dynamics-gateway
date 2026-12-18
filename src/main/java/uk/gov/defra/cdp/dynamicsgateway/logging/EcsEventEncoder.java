@@ -108,7 +108,7 @@ public class EcsEventEncoder extends EcsEncoder {
       } else if (pair.key.startsWith("error.")) {
         addFieldNotWrittenWarning(pair.key, "the encoder writes no other error key");
       } else {
-        addFieldNotWrittenWarning(pair.key, "its key has no prefix CDP keeps");
+        addFieldNotWrittenWarning(pair.key, "the encoder nests no other prefix");
       }
     }
   }
