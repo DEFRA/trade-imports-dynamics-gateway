@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import java.io.InputStream;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,8 +27,15 @@ class PimsPayloadMapperTest {
         mapper = PimsPayloadMappers.real(objectMapper);
     }
 
-    private List<Function<OutboxEvent, String>> everyVersion() {
-        return List.of(mapper::mapToV1, mapper::mapToV2, mapper::mapToV3, mapper::mapToV4);
+    private record SchemaVersion(String name, Function<OutboxEvent, String> mapToPayload) {
+    }
+
+    private List<SchemaVersion> everyVersion() {
+        return List.of(
+            new SchemaVersion("v0.1.0", mapper::mapToV1),
+            new SchemaVersion("v0.2.0", mapper::mapToV2),
+            new SchemaVersion("v0.3.0", mapper::mapToV3),
+            new SchemaVersion("v0.4.0", mapper::mapToV4));
     }
 
     @Test
@@ -70,9 +78,9 @@ class PimsPayloadMapperTest {
         withoutOwnerNode.remove("organisationId");
         OutboxEvent withoutOwner = mapper.parse(withoutOwnerNode);
 
-        for (Function<OutboxEvent, String> mapToVersion : everyVersion()) {
-            assertThat(objectMapper.readTree(mapToVersion.apply(withOwner)))
-                .isEqualTo(objectMapper.readTree(mapToVersion.apply(withoutOwner)));
+        for (SchemaVersion version : everyVersion()) {
+            assertThat(objectMapper.readTree(version.mapToPayload().apply(withOwner))).as(version.name())
+                .isEqualTo(objectMapper.readTree(version.mapToPayload().apply(withoutOwner)));
         }
     }
 
@@ -166,6 +174,32 @@ class PimsPayloadMapperTest {
     }
 
     @Test
+    void mapToEveryVersion_shouldEmitTheRevisionNumberAsAnInteger() throws Exception {
+        OutboxEvent event = fixtureEvent();
+
+        for (SchemaVersion version : everyVersion()) {
+            JsonNode versionId = objectMapper.readTree(version.mapToPayload().apply(event))
+                .path("data").path("exchangedDocument").path("versionId");
+            assertThat(versionId.isInt()).as(version.name()).isTrue();
+            assertThat(versionId.intValue()).as(version.name()).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void mapToEveryVersion_shouldThrow_whenTheRevisionNumberIsNotANumber() throws Exception {
+        ObjectNode body = (ObjectNode) fixtureJson().deepCopy();
+        ((ObjectNode) body.path("data").path("exchangedDocument")).put("versionId", "not-a-number");
+        OutboxEvent event = mapper.parse(body);
+
+        for (SchemaVersion version : everyVersion()) {
+            Function<OutboxEvent, String> mapToPayload = version.mapToPayload();
+
+            assertThatThrownBy(() -> mapToPayload.apply(event), version.name())
+                .isInstanceOf(NumberFormatException.class);
+        }
+    }
+
+    @Test
     void mapToV2_shouldProduceTheCommittedV020PayloadForTheBackendFixture() throws Exception {
         String result = mapper.mapToV2(fixtureEvent());
 
@@ -194,11 +228,12 @@ class PimsPayloadMapperTest {
         OutboxEvent event = mapper.parse(
             jsonResource("/gbn-ag/notification-submitted-from-backend-with-issuer.json"));
 
-        for (Function<OutboxEvent, String> mapToVersion : everyVersion()) {
-            JsonNode exchangedDocument =
-                objectMapper.readTree(mapToVersion.apply(event)).path("data").path("exchangedDocument");
-            assertThat(exchangedDocument.path("identifier").asText()).isEqualTo("GBN-AG-26-7K8M2P");
-            assertThat(exchangedDocument.has("issuer")).isFalse();
+        for (SchemaVersion version : everyVersion()) {
+            JsonNode exchangedDocument = objectMapper.readTree(version.mapToPayload().apply(event))
+                .path("data").path("exchangedDocument");
+            assertThat(exchangedDocument.path("identifier").asText()).as(version.name())
+                .isEqualTo("GBN-AG-26-7K8M2P");
+            assertThat(exchangedDocument.has("issuer")).as(version.name()).isFalse();
         }
     }
 
@@ -294,7 +329,7 @@ class PimsPayloadMapperTest {
     }
 
     @Test
-    void mapToEveryVersion_shouldEmitMetadataSchemaUri_notSchemaUrl() throws Exception {
+    void mapToEveryVersion_shouldEmitOnlyTheCorrelationIdAndItsOwnSchemaIdentifiers() throws Exception {
         String body = """
             {
               "eventId": "evt-meta",
@@ -302,8 +337,8 @@ class PimsPayloadMapperTest {
               "eventType": "uk.gov.defra.imports.notification.NotificationSubmitted",
               "metadata": {
                 "correlationId": "cid-1",
-                "schemaVersion": "1",
-                "schemaUrl": "https://example.invalid/generic-side.schema.json"
+                "schemaVersion": "1.0.0",
+                "schemaUri": "https://example.invalid/generic-side.schema.json"
               }
             }
             """;
@@ -315,7 +350,8 @@ class PimsPayloadMapperTest {
         JsonNode v4Metadata = objectMapper.readTree(mapper.mapToV4(event)).path("metadata");
 
         for (JsonNode metadata : List.of(v1Metadata, v2Metadata, v3Metadata, v4Metadata)) {
-            assertThat(metadata.has("schemaUrl")).isFalse();
+            assertThat(metadata.properties()).extracting(Map.Entry::getKey)
+                .containsExactlyInAnyOrder("correlationId", "schemaVersion", "schemaUri");
             assertThat(metadata.path("correlationId").asText()).isEqualTo("cid-1");
         }
         assertThat(v1Metadata.path("schemaUri").asText()).endsWith("gbn-ag-pims-v0.1.0.schema.json");

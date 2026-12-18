@@ -240,9 +240,9 @@ class NotificationSqsListenerIT extends IntegrationBase {
         JsonNode v2Metadata = v2Body.path("metadata");
         assertThat(v2Metadata.path("schemaVersion").asText()).isEqualTo("0.2.0");
         assertThat(v2Metadata.path("schemaUri").asText()).endsWith("gbn-ag-pims-v0.2.0.schema.json");
-        assertThat(v2Metadata.has("schemaUrl"))
-            .as("metadata.schemaUrl must not appear on the wire — the envelope forbids it")
-            .isFalse();
+        assertThat(v2Metadata.properties()).extracting(Map.Entry::getKey)
+            .as("PIMS metadata carries the correlation id and the stream's own schema identifiers, nothing else")
+            .containsExactlyInAnyOrder("correlationId", "schemaVersion", "schemaUri");
 
         JsonNode consignment = v2Body.path("data").path("specifiedConsignment");
         JsonNode subdivision = consignment.path("originCountry").path("subordinateTradeCountrySubDivision");
@@ -439,8 +439,8 @@ class NotificationSqsListenerIT extends IntegrationBase {
               "eventType": "uk.gov.defra.imports.notification.NotificationSubmitted",
               "metadata": {
                 "correlationId": "cid-dual-emit",
-                "schemaVersion": "1",
-                "schemaUrl": "https://example.invalid/generic-side.schema.json"
+                "schemaVersion": "1.0.0",
+                "schemaUri": "https://example.invalid/generic-side.schema.json"
               },
               "data": {
                 "$model": "defra/certificate-internal/1",
