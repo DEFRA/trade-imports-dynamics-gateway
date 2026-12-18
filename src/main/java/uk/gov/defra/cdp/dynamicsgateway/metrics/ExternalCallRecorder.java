@@ -92,7 +92,7 @@ public class ExternalCallRecorder {
    */
   public void recordSuccess(ExternalCall call, Duration elapsed) {
     recordMeters(call, elapsed, 0);
-    logCall(Level.INFO, call, "success", elapsed, null, "External call succeeded");
+    logCall(CallResult.SUCCEEDED, call, elapsed, null);
     lastCallOutcomes.recordSuccess(call.dependency());
   }
 
@@ -105,7 +105,7 @@ public class ExternalCallRecorder {
    */
   public void recordFailure(ExternalCall call, Duration elapsed, Throwable cause) {
     recordMeters(call, elapsed, 1);
-    logCall(Level.WARN, call, "failure", elapsed, cause, "External call failed");
+    logCall(CallResult.FAILED, call, elapsed, cause);
     lastCallOutcomes.recordFailure(call.dependency());
   }
 
@@ -120,22 +120,32 @@ public class ExternalCallRecorder {
   }
 
   private static void logCall(
-      Level level,
-      ExternalCall call,
-      String outcome,
-      Duration elapsed,
-      Throwable cause,
-      String message) {
+      CallResult result, ExternalCall call, Duration elapsed, Throwable cause) {
     String action = call.dependency().tagValue() + "/" + call.operation();
     LoggingEventBuilder line =
-        log.atLevel(level)
+        log.atLevel(result.level)
             .addKeyValue(LogFields.EVENT_CATEGORY, "external-call")
             .addKeyValue(LogFields.EVENT_ACTION, action)
-            .addKeyValue(LogFields.EVENT_OUTCOME, outcome)
+            .addKeyValue(LogFields.EVENT_OUTCOME, result.outcome)
             .addKeyValue(LogFields.EVENT_DURATION, elapsed.toNanos());
     if (cause != null) {
       LogFields.withErrorTypeAndMessage(line, cause);
     }
-    line.log(message);
+    line.log(result.message);
+  }
+
+  private enum CallResult {
+    SUCCEEDED(Level.INFO, "success", "External call succeeded"),
+    FAILED(Level.WARN, "failure", "External call failed");
+
+    private final Level level;
+    private final String outcome;
+    private final String message;
+
+    CallResult(Level level, String outcome, String message) {
+      this.level = level;
+      this.outcome = outcome;
+      this.message = message;
+    }
   }
 }

@@ -14,8 +14,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
@@ -34,11 +34,10 @@ import org.testcontainers.mssqlserver.MSSQLServerContainer;
 import org.testcontainers.utility.MountableFile;
 import uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedConsole;
 
+@Slf4j
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("integration-test")
 public abstract class IntegrationBase {
-
-    private static final Logger log = LoggerFactory.getLogger(IntegrationBase.class);
 
     static final String QUEUE_NAME = "test-queue";
 
@@ -91,7 +90,7 @@ public abstract class IntegrationBase {
         return console;
     }
 
-    static void assertRequestFieldsNested(JsonNode line, String traceId) {
+    static void assertPostedEventRequestFieldsNested(JsonNode line, String traceId) {
         assertThat(line.path("trace").path("id").asText()).isEqualTo(traceId);
         assertThat(line.path("http").path("request").path("method").asText()).isEqualTo("POST");
         assertThat(line.path("url").path("path").asText()).isEqualTo("/events");

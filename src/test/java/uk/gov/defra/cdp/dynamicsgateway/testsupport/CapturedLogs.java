@@ -72,8 +72,11 @@ public final class CapturedLogs {
     }
   }
 
-  public static List<ILoggingEvent> linesSaying(List<ILoggingEvent> events, String message) {
-    return events.stream().filter(event -> event.getFormattedMessage().equals(message)).toList();
+  public static List<ILoggingEvent> eventsWithMessage(
+      List<ILoggingEvent> events, String formattedMessage) {
+    return events.stream()
+        .filter(event -> event.getFormattedMessage().equals(formattedMessage))
+        .toList();
   }
 
   public static ILoggingEvent assertOneLineWithFields(
@@ -115,11 +118,11 @@ public final class CapturedLogs {
   }
 
   public static void assertLogsStandInFor(
-      ILoggingEvent line, Class<? extends Throwable> original) {
+      ILoggingEvent event, Class<? extends Throwable> original) {
     String message = standInMessageFor(original);
-    assertCause(line, ExceptionWithoutInput.class, message);
-    assertThat(line.getThrowableProxy().getCause()).isNull();
-    JsonNode written = asWrittenByEcsEncoder(line);
+    assertCause(event, ExceptionWithoutInput.class, message);
+    assertThat(event.getThrowableProxy().getCause()).isNull();
+    JsonNode written = asWrittenByEcsEncoder(event);
     assertThat(written.path("error.type").asText()).isEqualTo(original.getName());
     assertThat(written.path("error.message").asText()).isEqualTo(message);
   }
@@ -144,16 +147,27 @@ public final class CapturedLogs {
   }
 
   public static JsonNode asWrittenByEcsEncoder(ILoggingEvent event) {
+    EcsEventEncoder encoder = startedEcsEncoder();
+    try {
+      return encodedBy(encoder, event);
+    } finally {
+      encoder.stop();
+    }
+  }
+
+  public static EcsEventEncoder startedEcsEncoder() {
     EcsEventEncoder encoder = new EcsEventEncoder();
-    encoder.setContext((LoggerContext) LoggerFactory.getILoggerFactory());
+    encoder.setContext(new LoggerContext());
     encoder.setServiceName("trade-imports-dynamics-gateway");
     encoder.start();
+    return encoder;
+  }
+
+  public static JsonNode encodedBy(EcsEventEncoder encoder, ILoggingEvent event) {
     try {
       return JSON.readTree(encoder.encode(event));
     } catch (IOException e) {
       throw new UncheckedIOException(e);
-    } finally {
-      encoder.stop();
     }
   }
 }

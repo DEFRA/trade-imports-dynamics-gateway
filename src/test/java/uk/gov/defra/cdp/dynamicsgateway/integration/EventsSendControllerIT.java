@@ -90,7 +90,7 @@ class EventsSendControllerIT extends IntegrationBase {
         assertThat(received.path("event").path("reference").asText())
             .isEqualTo("GBN-AG-26-EVENTS-SEND-IT");
         assertThat(received.has("event.reference")).isFalse();
-        assertRequestFieldsNested(received, "trace-of-the-received-line");
+        assertPostedEventRequestFieldsNested(received, "trace-of-the-received-line");
     }
 
     @ParameterizedTest(name = "{0}")

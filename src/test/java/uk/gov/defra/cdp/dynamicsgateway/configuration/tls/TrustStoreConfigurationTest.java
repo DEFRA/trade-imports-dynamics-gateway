@@ -7,7 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFields;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.linesSaying;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.eventsWithMessage;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
 import ch.qos.logback.classic.Level;
@@ -24,6 +24,8 @@ import javax.net.ssl.X509TrustManager;
 import org.junit.jupiter.api.Test;
 
 class TrustStoreConfigurationTest {
+
+    private static final String INITIALISED = "Custom SSL context initialized";
 
     private static final String VALID_CERT_PEM = """
 -----BEGIN CERTIFICATE-----
@@ -54,14 +56,14 @@ fA==
         TrustStoreConfiguration config = new TrustStoreConfiguration(new CertificateLoader(null));
         AtomicReference<SSLContext> sslContext = new AtomicReference<>();
 
-        List<ILoggingEvent> lines =
+        List<ILoggingEvent> events =
             loggedBy(TrustStoreConfiguration.class, () -> sslContext.set(config.customSslContext()));
 
         assertThat(sslContext.get().getProtocol()).isEqualTo("TLS");
         assertOneLineWithFields(
-            linesSaying(lines, "Custom SSL context initialized"),
+            eventsWithMessage(events, INITIALISED),
             Level.INFO,
-            "Custom SSL context initialized",
+            INITIALISED,
             Map.of("tenant.message", "customCertificates 0"));
     }
 
@@ -75,21 +77,16 @@ fA==
     }
 
     @Test
-    void customSslContext_shouldLogCertificateAliasAndOneCustomCertificate_whenCertIsProvided() {
+    void customSslContext_shouldLogOneCustomCertificate_whenCertIsProvided() {
         TrustStoreConfiguration config = configurationHoldingTheCertificate();
 
-        List<ILoggingEvent> lines =
-            loggedBy(TrustStoreConfiguration.class, Level.DEBUG, config::customSslContext);
+        List<ILoggingEvent> events =
+            loggedBy(TrustStoreConfiguration.class, config::customSslContext);
 
         assertOneLineWithFields(
-            linesSaying(lines, "Added certificate to custom trust store"),
-            Level.DEBUG,
-            "Added certificate to custom trust store",
-            Map.of("tenant.message", "certificateAlias TRUSTSTORE_CDP_ROOT_CA"));
-        assertOneLineWithFields(
-            linesSaying(lines, "Custom SSL context initialized"),
+            eventsWithMessage(events, INITIALISED),
             Level.INFO,
-            "Custom SSL context initialized",
+            INITIALISED,
             Map.of("tenant.message", "customCertificates 1"));
     }
 

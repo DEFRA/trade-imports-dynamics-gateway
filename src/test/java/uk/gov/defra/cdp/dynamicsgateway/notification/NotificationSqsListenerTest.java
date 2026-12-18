@@ -15,8 +15,8 @@ import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOn
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertLogsStandInAsCauseFor;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.asWrittenByEcsEncoder;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.eventsWithMessage;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.linesSaying;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ServiceBusFailures.nonTransientSendFailure;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.SqsMessages.groupedMessage;
@@ -314,7 +314,7 @@ class NotificationSqsListenerTest {
         String failureMessage = "Failed to map or publish PIMS payload; required version already forwarded, "
             + "message not retried for this failure";
         ILoggingEvent failure =
-            assertOneLine(linesSaying(lines, failureMessage), Level.ERROR, failureMessage);
+            assertOneLine(eventsWithMessage(lines, failureMessage), Level.ERROR, failureMessage);
         assertThat(keyValues(failure)).isEqualTo(Map.of(
             "event.reference", REFERENCE,
             "tenant.message",
@@ -394,7 +394,7 @@ class NotificationSqsListenerTest {
             () -> listener.receive(body, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID));
 
         String dropMessage = "Dropping non-external event type";
-        ILoggingEvent drop = assertOneLine(linesSaying(lines, dropMessage), Level.INFO, dropMessage);
+        ILoggingEvent drop = assertOneLine(eventsWithMessage(lines, dropMessage), Level.INFO, dropMessage);
         assertThat(keyValues(drop)).isEqualTo(Map.of(
             "event.reference", REFERENCE,
             "tenant.message", "eventType uk.gov.defra.unknown.SomeInternalEvent"));

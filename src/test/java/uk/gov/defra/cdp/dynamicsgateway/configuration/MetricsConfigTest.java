@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFields;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.linesSaying;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.eventsWithMessage;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
 import ch.qos.logback.classic.Level;
@@ -172,7 +172,7 @@ class MetricsConfigTest {
                       .run(context -> assertThat(context).hasSingleBean(EmfMeterRegistry.class)));
 
       assertOneLineWithFields(
-          linesSaying(logged, "Writing metrics to the EMF environment"),
+          eventsWithMessage(logged, "Writing metrics to the EMF environment"),
           Level.INFO,
           "Writing metrics to the EMF environment",
           Map.of("tenant.message", "environment Local"));

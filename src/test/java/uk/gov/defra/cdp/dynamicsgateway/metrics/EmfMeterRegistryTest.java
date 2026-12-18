@@ -28,7 +28,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import software.amazon.cloudwatchlogs.emf.exception.InvalidDimensionException;
-import uk.gov.defra.cdp.dynamicsgateway.logging.NamedValuesText;
 
 class EmfMeterRegistryTest {
 
@@ -185,7 +184,7 @@ class EmfMeterRegistryTest {
         loggedBy(EmfMeterRegistry.class, registry::publish),
         Level.WARN,
         "Could not publish meter",
-        Map.of("tenant.message", NamedValuesText.of("meter", counter.getId().getName())),
+        Map.of("tenant.message", "meter bad.dimension"),
         InvalidDimensionException.class,
         "Dimension value cannot be empty");
   }

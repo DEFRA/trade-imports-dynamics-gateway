@@ -26,7 +26,7 @@ class ExternalCallRecorderIT extends IntegrationBase {
 
     JsonNode send = sendLine(console);
 
-    assertRequestFieldsNested(send, "trace-from-the-caller");
+    assertPostedEventRequestFieldsNested(send, "trace-from-the-caller");
     assertThat(send.has("event.category")).isFalse();
     assertThat(send.path("event").path("category").asText()).isEqualTo("external-call");
     assertThat(send.path("event").path("outcome").asText()).isEqualTo("success");

@@ -12,8 +12,8 @@ import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.asWritte
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertLogsStandInFor;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFields;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.eventsWithMessage;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.linesSaying;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.DLQ_ARN;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.DLQ_URL;
@@ -134,7 +134,7 @@ class DlqServiceTest {
 
         String parseFailure = "Could not parse body to read eventId";
         ILoggingEvent line =
-            assertOneLine(linesSaying(lines, parseFailure), Level.WARN, parseFailure);
+            assertOneLine(eventsWithMessage(lines, parseFailure), Level.WARN, parseFailure);
         assertThat(keyValues(line))
             .isEqualTo(
                 Map.of(
