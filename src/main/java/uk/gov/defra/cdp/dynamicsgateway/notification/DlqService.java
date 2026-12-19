@@ -1,5 +1,8 @@
 package uk.gov.defra.cdp.dynamicsgateway.notification;
 
+import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.withNotification;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.annotation.Timed;
 import java.util.ArrayList;
@@ -13,6 +16,9 @@ import software.amazon.awssdk.services.sqs.model.Message;
 import software.amazon.awssdk.services.sqs.model.MessageSystemAttributeName;
 import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
 import uk.gov.defra.cdp.dynamicsgateway.configuration.NotificationSqsConfig;
+import uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput;
+import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
+import uk.gov.defra.cdp.dynamicsgateway.logging.NamedValuesText;
 
 /**
  * List, replay-all and delete-all operations on the notification DLQ. A list is a best-effort
@@ -55,7 +61,7 @@ public class DlqService {
                 collected.addAll(batch);
             }
             List<DlqMessage> messages = collected.stream().map(this::toDlqMessage).toList();
-            log.info("Listed {} DLQ message(s)", messages.size());
+            LogFields.withTenantMessage(log.atInfo(), NamedValuesText.of("count", messages.size())).log("Listed DLQ messages");
             return new DlqListResponse(messages, approximateCount);
         } finally {
             release(collected);
@@ -128,8 +134,20 @@ public class DlqService {
     }
 
     private String idOf(Message message) {
-        return EventEnvelope.eventId(objectMapper, message.body())
-            .orElseGet(() -> message.attributes().get(MessageSystemAttributeName.MESSAGE_DEDUPLICATION_ID));
+        String deduplicationId =
+            message.attributes().get(MessageSystemAttributeName.MESSAGE_DEDUPLICATION_ID);
+        try {
+            return EventEnvelope.eventId(objectMapper, message.body()).orElse(deduplicationId);
+        } catch (JsonProcessingException e) {
+            LogFields.withTenantMessage(
+                    withNotification(
+                        log.atWarn(),
+                        message.attributes().get(MessageSystemAttributeName.MESSAGE_GROUP_ID)),
+                    NamedValuesText.of("deduplicationId", deduplicationId))
+                .setCause(ExceptionWithoutInput.standingInFor(e))
+                .log("Could not parse body to read eventId");
+            return deduplicationId;
+        }
     }
 
     private int receiveCount(Message message) {

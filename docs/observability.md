@@ -15,7 +15,7 @@ Every call to a system outside the INS boundary is recorded by `ExternalCallReco
 - `external.call.duration`: a timer of how long the call took, published in milliseconds
 - `external.call.failure`: a distribution summary of 1 for a failed call and 0 for a successful one, so its average is the failure rate
 
-Each call is also logged as one line with the nested ECS fields `event.category` (`external-call`), `event.action` (`<dependency>/<operation>`), `event.outcome` and `event.duration` (nanoseconds), and on a failure `error.type` and `error.message`. `EcsEventEncoder` writes the `event.*` fields nested, because CDP drops them flat.
+Each call is also logged as one line with the nested ECS fields `event.category` (`external-call`), `event.action` (`<dependency>/<operation>`), `event.outcome` and `event.duration` (nanoseconds), and a failure's `error.type` and `error.message`. `EcsEventEncoder` writes the fields CDP keeps nested, because CDP drops them flat.
 
 | Dependency | Operation | Measured in |
 |---|---|---|
@@ -41,8 +41,20 @@ A message reaches the dead-letter queue when SQS redrives it after its last rece
 
 The counters are also readable per instance at `/metrics/<name>` as running totals since the task started, for example `/metrics/notification.message?tag=outcome:forwarded&tag=schema.version:0.1.0`. The performance tests read that one to count what the gateway forwarded.
 
+## Logging
+
+Logs go to stdout as ECS JSON through `EcsEventEncoder`, and CDP keeps only the fields it maps, so the service puts values in those fields and nowhere else:
+
+- `event.*` (`event.reference`, `event.reason`, `event.category`, `event.action`, `event.outcome`, `event.duration`), `trace.id`, `user.id`, `http.request.method`, `http.response.status_code` and `url.path` are written nested.
+- `tenant.message` carries the other values as text, such as `asbMessageId evt-1`, built by `NamedValuesText`. The Service Bus failure reason goes in `event.reason`. `asbMessageId` names the Service Bus message id and `sqsMessageId` the SQS message id.
+- A transient Service Bus failure, a disposed sender, a non-transient failure (Service Bus refusing the message) and an unexpected send failure are logged at warn. The discard line that follows a non-retryable failure stays at error, so an alert on deleted messages still fires.
+- A call recorded by `ExternalCallRecorder` writes a failure's `error.type` and `error.message` as key-value pairs. So does each `QueueMessageSender` line that classifies a failed send and rethrows it, because the place that handles the rethrown failure logs it whole. Any other failed call or unexpected error is logged with its throwable, and the encoder writes the flat `error.type`, `error.message` and `error.stack_trace` from it. A message is a fixed string with no value in it.
+- A throwable whose message can quote the caller's input, such as a JSON parse failure on a notification body, is logged through `ExceptionWithoutInput`, which keeps the class and the stack but not the text.
+
+The `.github/scripts` check runs CDP's log pipeline over every line the tests write to `target/ecs-logs` and fails the `Log check` job when a line holds a field CDP would drop. Run it after `mvn verify` with `npm --prefix .github/scripts run check`.
+
 ## Following a notification across services
 
-`trace.id` comes from the `x-cdp-request-id` header, so it is on every line of a `POST /events` request. A notification that arrives over SQS carries no trace id: the backend publishes it from its outbox, outside any request. Follow it by its `aggregateId` instead. It is the SQS message group id, logged on the line the listener writes when it receives the message, sent as the Service Bus `sessionId` and logged as `sessionId` on every send line, and logged on the retry and discard lines.
+`trace.id` comes from the `x-cdp-request-id` header, so it is on every line of a `POST /events` request. A notification that arrives over SQS carries no trace id: the backend publishes it from its outbox, outside any request. Follow it by its reference instead. The aggregate id, the SQS message group id, is `Imports.Notification.GBN-AG.<reference>`. Search `event.reference` for the bare `<reference>`. `event.reference` is on the `POST /events` receive line, the listener's receive and drop lines, the send lines, the best-effort failure line, and the retry and discard lines. The DLQ listing's "Could not parse body to read eventId" line carries `event.reference` too. The external-call line and the exception handler's lines do not carry it. An aggregate id without the prefix is logged whole. The aggregate id is also the Service Bus `sessionId`.
 
 Each send's Service Bus `messageId` is the event id for 0.1.0, and the event id with `-v2`, `-v3` or `-v4` appended for 0.2.0, 0.3.0 and 0.4.0. An event with no event id falls back to the SQS deduplication id, and then to a random UUID.

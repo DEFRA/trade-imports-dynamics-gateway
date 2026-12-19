@@ -3,8 +3,11 @@ package uk.gov.defra.cdp.dynamicsgateway.configuration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFields;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.eventsWithMessage;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.micrometer.core.annotation.Counted;
 import io.micrometer.core.annotation.Timed;
@@ -15,6 +18,7 @@ import io.micrometer.core.instrument.composite.CompositeMeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.lang.reflect.Method;
 import java.util.List;
+import java.util.Map;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.junit.jupiter.api.Test;
@@ -25,6 +29,8 @@ import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.convert.ConversionService;
+import software.amazon.cloudwatchlogs.emf.config.EnvironmentConfigurationProvider;
+import software.amazon.cloudwatchlogs.emf.environment.Environments;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.EmfMeterRegistry;
 
 class MetricsConfigTest {
@@ -115,6 +121,66 @@ class MetricsConfigTest {
               .extracting(ILoggingEvent::getFormattedMessage)
               .containsExactly("Not publishing metrics to CloudWatch: aws.emf.enabled is not true");
         });
+  }
+
+  @Test
+  void emfMeterRegistry_shouldBeCreatedAndLogItsNamespaceAndStep_whenEmfIsEnabledWithNoEnvironment() {
+    List<ILoggingEvent> events =
+        loggedBy(
+            MetricsConfig.class,
+            Level.INFO,
+            () ->
+                contextRunner
+                    .withPropertyValues("aws.emf.enabled=true")
+                    .run(context -> assertThat(context).hasSingleBean(EmfMeterRegistry.class)));
+
+    assertOneLineWithFields(
+        events,
+        Level.INFO,
+        "Publishing metrics to CloudWatch",
+        Map.of("tenant.message", "namespace test-namespace, step PT1M"));
+  }
+
+  @Test
+  void timedAspect_shouldLogTheClassOfTheMeterRegistryItIsGiven() {
+    MeterRegistry meterRegistry = new SimpleMeterRegistry();
+
+    List<ILoggingEvent> logged =
+        loggedBy(
+            MetricsConfig.class,
+            Level.DEBUG,
+            () -> new MetricsConfig().timedAspect(meterRegistry));
+
+    assertOneLineWithFields(
+        logged,
+        Level.DEBUG,
+        "Creating TimedAspect",
+        Map.of("tenant.message", "meterRegistry SimpleMeterRegistry"));
+  }
+
+  @Test
+  void emfMeterRegistry_shouldOverrideTheEmfEnvironmentAndSaySo_whenAnEnvironmentIsNamed() {
+    Environments restoreTo = EnvironmentConfigurationProvider.getConfig().getEnvironmentOverride();
+    try {
+      List<ILoggingEvent> logged =
+          loggedBy(
+              MetricsConfig.class,
+              Level.INFO,
+              () ->
+                  contextRunner
+                      .withPropertyValues("aws.emf.enabled=true", "aws.emf.environment=Local")
+                      .run(context -> assertThat(context).hasSingleBean(EmfMeterRegistry.class)));
+
+      assertOneLineWithFields(
+          eventsWithMessage(logged, "Writing metrics to the EMF environment"),
+          Level.INFO,
+          "Writing metrics to the EMF environment",
+          Map.of("tenant.message", "environment Local"));
+      assertThat(EnvironmentConfigurationProvider.getConfig().getEnvironmentOverride())
+          .isEqualTo(Environments.Local);
+    } finally {
+      EnvironmentConfigurationProvider.getConfig().setEnvironmentOverride(restoreTo);
+    }
   }
 
   @Test
