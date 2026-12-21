@@ -161,8 +161,9 @@ class NotificationErrorHandlerTest {
         Message<Object> msg = new GenericMessage<>("test-body",
             Map.of(NotificationSqsListener.CORRELATION_ID_ATTRIBUTE, "correlation-1"));
 
-        List<ILoggingEvent> lines = loggedBy(NotificationErrorHandler.class,
-            () -> handler.handle(msg, new SqsNonRetryableException("permanent")));
+        SqsNonRetryableException nonRetryable = new SqsNonRetryableException("permanent");
+
+        List<ILoggingEvent> lines = loggedBy(NotificationErrorHandler.class, () -> handler.handle(msg, nonRetryable));
 
         assertThat(lines).singleElement()
             .satisfies(line -> assertThat(line.getMDCPropertyMap()).containsEntry("trace.id", "correlation-1"));
@@ -171,11 +172,10 @@ class NotificationErrorHandlerTest {
     @Test
     void handle_shouldLogTheOutcomeUnderTheSqsMessageIdAsTraceId_whenThereIsNoCorrelationId() {
         Message<Object> msg = message();
+        SqsRetryableException retryable = new SqsRetryableException("transient", new RuntimeException("timeout"));
 
         List<ILoggingEvent> lines = loggedBy(NotificationErrorHandler.class,
-            () -> assertThatThrownBy(() -> handler.handle(
-                    msg, new SqsRetryableException("transient", new RuntimeException("timeout"))))
-                .isInstanceOf(SqsRetryableException.class));
+            () -> assertThatThrownBy(() -> handler.handle(msg, retryable)).isInstanceOf(SqsRetryableException.class));
 
         assertThat(lines).singleElement()
             .satisfies(line -> assertThat(line.getMDCPropertyMap())

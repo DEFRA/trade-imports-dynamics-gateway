@@ -122,7 +122,7 @@ class DlqControllerTest {
     }
 
     @Test
-    void replayAll_logsTheUserIdHeaderInUserId() throws Exception {
+    void replayAll_logsTheUserIdHeaderInUserId() {
         List<ILoggingEvent> lines = CapturedLogs.loggedBy(DlqController.class, () ->
             mockMvc.perform(post(REPLAY_ALL_PATH).header("User-Id", "operator-1"))
                 .andExpect(status().isAccepted()));
@@ -132,7 +132,7 @@ class DlqControllerTest {
     }
 
     @Test
-    void replayAll_logsNoUserId_whenNoUserIdHeaderIsSent() throws Exception {
+    void replayAll_logsNoUserId_whenNoUserIdHeaderIsSent() {
         List<ILoggingEvent> lines = CapturedLogs.loggedBy(DlqController.class, () ->
             mockMvc.perform(post(REPLAY_ALL_PATH))
                 .andExpect(status().isAccepted()));
@@ -158,7 +158,7 @@ class DlqControllerTest {
     }
 
     @Test
-    void deleteAll_logsTheUserIdHeaderInUserId() throws Exception {
+    void deleteAll_logsTheUserIdHeaderInUserId() {
         List<ILoggingEvent> lines = CapturedLogs.loggedBy(DlqController.class, () ->
             mockMvc.perform(post(DELETE_ALL_PATH).header("User-Id", "operator-1"))
                 .andExpect(status().isAccepted()));
@@ -168,7 +168,7 @@ class DlqControllerTest {
     }
 
     @Test
-    void deleteAll_logsNoUserId_whenNoUserIdHeaderIsSent() throws Exception {
+    void deleteAll_logsNoUserId_whenNoUserIdHeaderIsSent() {
         List<ILoggingEvent> lines = CapturedLogs.loggedBy(DlqController.class, () ->
             mockMvc.perform(post(DELETE_ALL_PATH))
                 .andExpect(status().isAccepted()));

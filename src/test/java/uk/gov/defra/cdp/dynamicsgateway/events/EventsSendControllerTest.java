@@ -78,7 +78,7 @@ class EventsSendControllerTest {
     }
 
     @Test
-    void post_logsTheReceivedLineWithTheBareReference() throws Exception {
+    void post_logsTheReceivedLineWithTheBareReference() {
         List<ILoggingEvent> lines = CapturedLogs.loggedBy(EventsSendController.class, () ->
             mockMvc.perform(post("/events")
                     .contentType(MediaType.APPLICATION_JSON)

@@ -80,7 +80,7 @@ class RequestTracingFilterTest {
     }
 
     @Test
-    void doFilter_shouldLogTheResponseStatusAsAnIntegerKeyValuePair_andNotInMdc() throws Exception {
+    void doFilter_shouldLogTheResponseStatusAsAnIntegerKeyValuePair_andNotInMdc() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/notifications");
         MockHttpServletResponse response = new MockHttpServletResponse();
         FilterChain chain = (req, res) -> ((MockHttpServletResponse) res).setStatus(202);

@@ -195,8 +195,7 @@ class NotificationSqsListenerTest {
         listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID);
 
         String firstBody = sentToServiceBus.getFirst().getBody().toString();
-        assertThat(firstBody).isNotEqualTo(VALID_BODY);
-        assertThat(firstBody).isEqualTo(pimsV1(VALID_BODY));
+        assertThat(firstBody).isNotEqualTo(VALID_BODY).isEqualTo(pimsV1(VALID_BODY));
     }
 
     @Test
@@ -442,7 +441,7 @@ class NotificationSqsListenerTest {
     private void assertPublished(String payload, String messageId) {
         assertThat(sentToServiceBus)
             .anySatisfy(message -> {
-                assertThat(message.getBody().toString()).isEqualTo(payload);
+                assertThat(message.getBody()).hasToString(payload);
                 assertThat(message.getSessionId()).isEqualTo(AGGREGATE_ID);
                 assertThat(message.getMessageId()).isEqualTo(messageId);
             });

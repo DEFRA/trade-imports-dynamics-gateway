@@ -65,7 +65,7 @@ class AdminSecretFilterTest {
         return new MockHttpServletRequest("POST", "/dlq/notifications/replay-all");
     }
 
-    private FilteredRequest assertPassesThrough(MockHttpServletRequest request) throws Exception {
+    private FilteredRequest assertPassesThrough(MockHttpServletRequest request) {
         FilteredRequest filtered = filterCapturingLogs(filter, request);
 
         assertThat(filtered.chain().getRequest()).isSameAs(request);
