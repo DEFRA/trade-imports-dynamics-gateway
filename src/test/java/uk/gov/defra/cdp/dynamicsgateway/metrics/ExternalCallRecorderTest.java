@@ -2,11 +2,14 @@ package uk.gov.defra.cdp.dynamicsgateway.metrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.assertOneLineWithFields;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.durationCount;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.failureTotal;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.recordedCallCount;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.timedFailureLineFields;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.totalDurationMillis;
 
 import ch.qos.logback.classic.Level;
@@ -14,6 +17,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 
@@ -56,21 +60,19 @@ class ExternalCallRecorderTest {
     List<ILoggingEvent> lines =
         loggedBy(ExternalCallRecorder.class, () -> recorder.recordSuccess(SEND, Duration.ofMillis(2)));
 
-    assertThat(lines).hasSize(1);
-    ILoggingEvent line = lines.getFirst();
-    assertThat(line.getLevel()).isEqualTo(Level.INFO);
-    assertThat(line.getFormattedMessage())
-        .isEqualTo("External call azure-service-bus/send-message success in 2 ms");
+    ILoggingEvent line = assertOneLine(lines, Level.INFO, "External call succeeded");
     assertThat(keyValues(line))
-        .containsEntry("event.category", "external-call")
-        .containsEntry("event.action", "azure-service-bus/send-message")
-        .containsEntry("event.outcome", "success")
-        .containsEntry("event.duration", 2_000_000L);
+        .isEqualTo(
+            Map.of(
+                "event.category", "external-call",
+                "event.action", "azure-service-bus/send-message",
+                "event.outcome", "success",
+                "event.duration", 2_000_000L));
     assertThat(line.getThrowableProxy()).isNull();
   }
 
   @Test
-  void recordFailure_shouldLogOneWarnLineWithTheErrorTypeAndMessageButNoStackTrace() {
+  void recordFailure_shouldLogOneWarnLineWithTheCausesClassAndMessageAndNoStackTrace() {
     IllegalStateException cause = new IllegalStateException("The sender is disposed");
 
     List<ILoggingEvent> lines =
@@ -78,15 +80,31 @@ class ExternalCallRecorderTest {
             ExternalCallRecorder.class,
             () -> recorder.recordFailure(SEND, Duration.ofMillis(4), cause));
 
-    assertThat(lines).hasSize(1);
-    ILoggingEvent line = lines.getFirst();
-    assertThat(line.getLevel()).isEqualTo(Level.WARN);
-    assertThat(keyValues(line))
-        .containsEntry("event.action", "azure-service-bus/send-message")
-        .containsEntry("event.outcome", "failure")
-        .containsEntry("error.type", "java.lang.IllegalStateException")
-        .containsEntry("error.message", "The sender is disposed");
-    assertThat(line.getThrowableProxy()).isNull();
+    assertOneLineWithFields(
+        lines,
+        Level.WARN,
+        "External call failed",
+        timedFailureLineFields("azure-service-bus/send-message", Duration.ofMillis(4), cause));
+  }
+
+  @Test
+  void recordFailure_shouldLeaveOutTheErrorMessage_whenTheCauseHasNone() {
+    List<ILoggingEvent> lines =
+        loggedBy(
+            ExternalCallRecorder.class,
+            () ->
+                recorder.recordFailure(SEND, Duration.ofMillis(4), new IllegalStateException()));
+
+    assertOneLineWithFields(
+        lines,
+        Level.WARN,
+        "External call failed",
+        Map.of(
+            "event.category", "external-call",
+            "event.action", "azure-service-bus/send-message",
+            "event.outcome", "failure",
+            "event.duration", 4_000_000L,
+            "error.type", "java.lang.IllegalStateException"));
   }
 
   @Test

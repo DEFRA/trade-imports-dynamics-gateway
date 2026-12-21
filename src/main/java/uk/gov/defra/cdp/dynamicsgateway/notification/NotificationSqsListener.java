@@ -1,5 +1,9 @@
 package uk.gov.defra.cdp.dynamicsgateway.notification;
 
+import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.ASB_MESSAGE_ID;
+import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.SQS_MESSAGE_ID;
+import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.withNotification;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -14,10 +18,15 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
 import uk.gov.defra.cdp.dynamicsgateway.events.QueueMessageSender;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsNonRetryableException;
+import uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput;
+import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
+import uk.gov.defra.cdp.dynamicsgateway.logging.NamedValuesText;
+import uk.gov.defra.cdp.dynamicsgateway.logging.TraceContext;
 import uk.gov.defra.cdp.dynamicsgateway.notification.outbox.OutboxEvent;
 
 /**
@@ -27,6 +36,8 @@ import uk.gov.defra.cdp.dynamicsgateway.notification.outbox.OutboxEvent;
 @Slf4j
 @Component
 public class NotificationSqsListener {
+
+    public static final String CORRELATION_ID_ATTRIBUTE = "correlationId";
 
     static final Set<String> EXTERNAL_EVENT_TYPES = Set.of(
         "uk.gov.defra.imports.notification.NotificationSubmitted",
@@ -88,13 +99,32 @@ public class NotificationSqsListener {
             @Header(name = SqsHeaders.MessageSystemAttributes.SQS_MESSAGE_DEDUPLICATION_ID_HEADER,
                 required = false) String deduplicationId,
             @Header(name = SqsHeaders.MessageSystemAttributes.SQS_APPROXIMATE_RECEIVE_COUNT,
-                required = false) String receiveCount) {
+                required = false) String receiveCount,
+            @Header(name = CORRELATION_ID_ATTRIBUTE, required = false) String correlationId,
+            @Header(MessageHeaders.ID) UUID sqsMessageId) {
 
-        log.info("Received notification event from SQS: aggregateId={}, deduplicationId={}, receiveCount={}, bodyLength={}",
-            aggregateId, deduplicationId, receiveCount, body != null ? body.length() : 0);
+        TraceContext.runWithTraceId(
+            traceIdOf(correlationId, sqsMessageId),
+            () -> handle(body, aggregateId, deduplicationId, receiveCount, sqsMessageId));
+    }
+
+    static String traceIdOf(String correlationId, UUID sqsMessageId) {
+        return correlationId != null && !correlationId.isBlank() ? correlationId : sqsMessageId.toString();
+    }
+
+    private void handle(
+            String body, String aggregateId, String deduplicationId, String receiveCount, UUID sqsMessageId) {
+        LogFields.withTenantMessage(
+                withNotification(log.atInfo(), aggregateId),
+                NamedValuesText.of(
+                    SQS_MESSAGE_ID, sqsMessageId,
+                    "deduplicationId", deduplicationId,
+                    "receiveCount", receiveCount,
+                    "bodyLength", body != null ? body.length() : 0))
+            .log("Received notification event from SQS");
 
         if (aggregateId == null || aggregateId.isBlank()) {
-            throw new SqsNonRetryableException("Missing or blank MESSAGE_GROUP_ID: " + aggregateId);
+            throw new SqsNonRetryableException("Missing or blank MESSAGE_GROUP_ID");
         }
 
         if (body == null || body.isBlank()) {
@@ -105,12 +135,16 @@ public class NotificationSqsListener {
         try {
             parsedBody = objectMapper.readTree(body);
         } catch (JsonProcessingException e) {
-            throw new SqsNonRetryableException("Message body is not valid JSON", e);
+            throw new SqsNonRetryableException(
+                "Message body is not valid JSON", ExceptionWithoutInput.standingInFor(e));
         }
 
         String eventType = parsedBody.path("eventType").asText();
         if (!EXTERNAL_EVENT_TYPES.contains(eventType)) {
-            log.info("Dropping non-external event type={} aggregateId={}", eventType, aggregateId);
+            LogFields.withTenantMessage(
+                    withNotification(log.atInfo(), aggregateId),
+                    NamedValuesText.of("eventType", eventType))
+                .log("Dropping non-external event type");
             return;
         }
 
@@ -139,9 +173,15 @@ public class NotificationSqsListener {
         try {
             publish(stream, outboxEvent, aggregateId, asbMessageId);
         } catch (RuntimeException e) {
-            log.error("Failed to map/publish v{} PIMS payload; v0.1.0 already forwarded, "
-                + "message not retried for this failure: aggregateId={}, asbMessageId={}",
-                stream.schemaVersion(), aggregateId, asbMessageId, e);
+            LogFields.withTenantMessage(
+                    withNotification(log.atError(), aggregateId),
+                    NamedValuesText.of(
+                        "schemaVersion", stream.schemaVersion(),
+                        ASB_MESSAGE_ID, asbMessageId,
+                        "forwardedSchemaVersion", requiredStream.schemaVersion()))
+                .setCause(e)
+                .log("Failed to map or publish PIMS payload; required version already forwarded, "
+                    + "message not retried for this failure");
         }
     }
 

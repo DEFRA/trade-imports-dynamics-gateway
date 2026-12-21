@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
-import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedConsole.captureSystemOut;
 
 import com.azure.messaging.servicebus.ServiceBusMessage;
 import com.azure.messaging.servicebus.ServiceBusSenderClient;
@@ -20,32 +19,27 @@ class ExternalCallRecorderIT extends IntegrationBase {
   @MockitoSpyBean private ServiceBusSenderClient senderClient;
 
   @Test
-  void theConsoleWritesTheSendLineWithTheTraceIdAndANestedEventObject() {
+  void theConsoleWritesTheSendLineWithTheRequestContextAndEventFieldsNested() {
     doNothing().when(senderClient).sendMessage(any(ServiceBusMessage.class));
 
-    CapturedConsole console = captureSystemOut();
-    try (console) {
-      postEvent("call-line-session", "trace-from-the-caller");
-    }
+    CapturedConsole console = consoleWhilePosting("call-line-session", "trace-from-the-caller");
 
     JsonNode send = sendLine(console);
 
-    assertThat(send.path("trace.id").asText()).isEqualTo("trace-from-the-caller");
+    assertPostedEventRequestFieldsNested(send, "trace-from-the-caller");
+    assertThat(send.has("event.category")).isFalse();
     assertThat(send.path("event").path("category").asText()).isEqualTo("external-call");
     assertThat(send.path("event").path("outcome").asText()).isEqualTo("success");
     assertThat(send.path("event").path("duration").isIntegralNumber()).isTrue();
   }
 
   @Test
-  void theConsoleWritesAFailedSendLineWithTheErrorTypeAndMessageButNoStackTrace() {
+  void theConsoleWritesAFailedSendLineWithTheCauseAsErrorTypeAndMessage() {
     doThrow(new IllegalStateException("sender disposed"))
         .when(senderClient)
         .sendMessage(any(ServiceBusMessage.class));
 
-    CapturedConsole console = captureSystemOut();
-    try (console) {
-      postEvent("call-line-session", "trace-of-a-failed-send");
-    }
+    CapturedConsole console = consoleWhilePosting("call-line-session", "trace-of-a-failed-send");
 
     JsonNode failedSend = sendLine(console);
 
@@ -53,6 +47,7 @@ class ExternalCallRecorderIT extends IntegrationBase {
     assertThat(failedSend.path("error.type").asText()).isEqualTo("java.lang.IllegalStateException");
     assertThat(failedSend.path("error.message").asText()).isEqualTo("sender disposed");
     assertThat(failedSend.has("error.stack_trace")).isFalse();
+    assertThat(failedSend.has("event.category")).isFalse();
   }
 
   private static JsonNode sendLine(CapturedConsole console) {

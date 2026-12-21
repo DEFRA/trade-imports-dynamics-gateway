@@ -14,19 +14,18 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
 
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @Slf4j
 public class RequestTracingFilter implements Filter {
 
-    private static final String MDC_TRACE_ID = "trace.id";
-    private static final String MDC_HTTP_METHOD = "http.request.method";
-    private static final String MDC_HTTP_STATUS = "http.response.status_code";
-    private static final String MDC_URL_FULL = "url.full";
+    private final String traceIdHeaderName;
 
-    @Value("${cdp.tracing.header-name}")
-    private String header;
+    public RequestTracingFilter(@Value("${cdp.tracing.header-name}") String traceIdHeaderName) {
+        this.traceIdHeaderName = traceIdHeaderName;
+    }
 
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
@@ -38,27 +37,27 @@ public class RequestTracingFilter implements Filter {
         }
 
         try {
-            String traceId = httpRequest.getHeader(header);
-            if (traceId != null && !traceId.isBlank()) {
-                MDC.put(MDC_TRACE_ID, traceId);
-            }
-
-            final String method = httpRequest.getMethod();
-            final String url = httpRequest.getRequestURL().toString();
-            MDC.put(MDC_HTTP_METHOD, method);
-            MDC.put(MDC_URL_FULL, url);
-
-            log.debug("{} {}", method, url);
+            putTraceIdInMdc(httpRequest);
+            MDC.put(LogFields.HTTP_REQUEST_METHOD, httpRequest.getMethod());
+            MDC.put(LogFields.URL_PATH, httpRequest.getRequestURI());
 
             chain.doFilter(request, response);
 
             if (response instanceof HttpServletResponse httpResponse) {
-                MDC.put(MDC_HTTP_STATUS, String.valueOf(httpResponse.getStatus()));
-                log.debug("Response status {} for {}", httpResponse.getStatus(), url);
+                log.atDebug()
+                    .addKeyValue(LogFields.HTTP_RESPONSE_STATUS_CODE, httpResponse.getStatus())
+                    .log("Response sent");
             }
 
         } finally {
             MDC.clear();
+        }
+    }
+
+    private void putTraceIdInMdc(HttpServletRequest request) {
+        String traceId = request.getHeader(traceIdHeaderName);
+        if (traceId != null && !traceId.isBlank()) {
+            MDC.put(LogFields.TRACE_ID, traceId);
         }
     }
 }

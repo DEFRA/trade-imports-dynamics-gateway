@@ -1,5 +1,7 @@
 package uk.gov.defra.cdp.dynamicsgateway.events;
 
+import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.withNotification;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -32,7 +34,8 @@ public class EventsSendController {
             throw new IllegalArgumentException("aggregateId is required");
         }
 
-        log.info("Received event for forwarding to Azure Service Bus");
+        withNotification(log.atInfo(), aggregateId)
+            .log("Received event for forwarding to Azure Service Bus");
         try {
             queueMessageSender.publish(objectMapper.writeValueAsString(body), aggregateId);
         } catch (JsonProcessingException e) {

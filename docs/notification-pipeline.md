@@ -34,7 +34,9 @@ Why the SQS-to-ASB pipeline behaves as it does. The README covers configuration 
 - Spring Cloud AWS wraps listener failures, so `NotificationErrorHandler` walks the cause chain to find the classification.
 - Retryable: the handler rethrows, the message is not acknowledged, and SQS redelivers it after the visibility timeout. After `maxReceiveCount` receives SQS moves it to the DLQ.
 - Not retryable: the handler returns normally, so the message is acknowledged and deleted.
-- The listener logs the SQS receive count on every receipt, so a failing message's progress towards the DLQ is visible. SQS moves it to the DLQ itself, so the gateway writes no log at that moment.
+- The listener logs the SQS receive count, in `tenant.message`, on every receipt, so a failing message's progress towards the DLQ is visible. SQS moves it to the DLQ itself, so the gateway writes no log at that moment.
+- `AwsConfig` always builds the SQS and S3 clients itself, so it can set their retry mode and timeouts, add the call recorder to the SQS client, and, when an override is set, the endpoint override (and path-style access for S3), which Spring Cloud AWS applies only through its own properties.
+- The listener's `maxMessagesPerPoll` equals its `maxConcurrentMessages`, because Spring Cloud AWS requires the poll batch to be no larger than the concurrency ceiling, and fetching more messages than can be processed at once gains nothing.
 
 ## DLQ browsing
 

@@ -1,7 +1,9 @@
 package uk.gov.defra.cdp.dynamicsgateway.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.core.JsonParseException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -25,7 +27,7 @@ class EventEnvelopeTest {
     }
 
     @Test
-    void eventId_shouldReturnValue_whenPresentAndTextual() {
+    void eventId_shouldReturnValue_whenPresentAndTextual() throws JsonProcessingException {
         // Given — an enveloped body carrying a textual eventId
         String body = "{\"eventId\":\"" + EVENT_ID + "\",\"aggregateId\":\"" + AGGREGATE_ID + "\"}";
 
@@ -36,9 +38,6 @@ class EventEnvelopeTest {
         assertThat(result).contains(EVENT_ID);
     }
 
-    // Covers: absent field, blank value, non-textual (numeric/object) node,
-    // malformed JSON (JsonProcessingException catch/log.warn fallback), and
-    // null/blank body — every path where the String overload yields no eventId.
     @ParameterizedTest
     @NullSource
     @ValueSource(
@@ -47,12 +46,17 @@ class EventEnvelopeTest {
             "{\"eventId\":\"   \",\"aggregateId\":\"" + AGGREGATE_ID + "\"}",
             "{\"eventId\":12345,\"aggregateId\":\"" + AGGREGATE_ID + "\"}",
             "{\"eventId\":{\"id\":\"" + EVENT_ID + "\"},\"aggregateId\":\"" + AGGREGATE_ID + "\"}",
-            "{not valid json",
             "   "
         })
-    void eventId_shouldReturnEmpty_whenBodyHasNoUsableEventId(String body) {
-        // When / Then
+    void eventId_shouldReturnEmpty_whenBodyHasNoUsableEventId(String body)
+        throws JsonProcessingException {
         assertThat(EventEnvelope.eventId(objectMapper, body)).isEmpty();
+    }
+
+    @Test
+    void eventId_shouldThrowTheParseFailure_whenTheBodyIsNotJson() {
+        assertThatThrownBy(() -> EventEnvelope.eventId(objectMapper, "{not valid json"))
+            .isInstanceOf(JsonParseException.class);
     }
 
     @Test

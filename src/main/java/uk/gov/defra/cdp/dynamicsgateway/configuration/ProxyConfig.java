@@ -4,9 +4,13 @@ import jakarta.annotation.PostConstruct;
 import java.net.InetSocketAddress;
 import java.net.ProxySelector;
 import java.net.URI;
+import java.net.URISyntaxException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput;
+import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
+import uk.gov.defra.cdp.dynamicsgateway.logging.NamedValuesText;
 
 @Configuration
 @Slf4j
@@ -28,7 +32,9 @@ public class ProxyConfig {
             int proxyPort = proxyUri.getPort();
 
             if (proxyHost == null || proxyPort == -1) {
-                log.warn("Invalid HTTP_PROXY format: {}. Expected http://host:port", redactCredentials(httpProxy));
+                LogFields.withTenantMessage(
+                        log.atWarn(), NamedValuesText.of("proxy", redactCredentials(httpProxy)))
+                    .log("Invalid HTTP_PROXY format, expected http://host:port");
                 return;
             }
 
@@ -41,11 +47,21 @@ public class ProxyConfig {
                 new InetSocketAddress(proxyHost, proxyPort)
             ));
 
-            log.info("HTTP proxy configured: {}:{}", proxyHost, proxyPort);
+            LogFields.withTenantMessage(
+                    log.atInfo(), NamedValuesText.of("host", proxyHost, "port", proxyPort))
+                .log("HTTP proxy configured");
 
         } catch (IllegalArgumentException e) {
-            log.error("Failed to parse HTTP_PROXY {}: {}", redactCredentials(httpProxy), e.getClass().getSimpleName());
+            LogFields.withTenantMessage(
+                    LogFields.withReason(log.atError(), parseReasonOf(e)),
+                    NamedValuesText.of("proxy", redactCredentials(httpProxy)))
+                .setCause(ExceptionWithoutInput.standingInFor(e))
+                .log("Failed to parse HTTP_PROXY");
         }
+    }
+
+    private static String parseReasonOf(IllegalArgumentException e) {
+        return e.getCause() instanceof URISyntaxException syntax ? syntax.getReason() : null;
     }
 
     static String redactCredentials(String proxyUrl) {

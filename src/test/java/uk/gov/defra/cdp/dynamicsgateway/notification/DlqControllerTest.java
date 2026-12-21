@@ -1,68 +1,100 @@
 package uk.gov.defra.cdp.dynamicsgateway.notification;
 
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.verify;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.DLQ_ARN;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.DLQ_URL;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.EMPTY;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.GROUP_ID;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import java.util.List;
-import java.util.concurrent.CompletionException;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan.Filter;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
-import software.amazon.awssdk.services.sqs.model.PurgeQueueInProgressException;
-import software.amazon.awssdk.services.sqs.model.SqsException;
+import software.amazon.awssdk.services.sqs.SqsAsyncClient;
+import software.amazon.awssdk.services.sqs.model.Message;
+import uk.gov.defra.cdp.dynamicsgateway.configuration.NotificationSqsConfig;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.GlobalExceptionHandler;
 import uk.gov.defra.cdp.dynamicsgateway.filter.AdminSecretFilter;
+import uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs;
+import uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs;
 
 // The shared-secret filter is exercised by AdminSecretFilterTest; exclude it here so the slice tests
 // the controller's own behaviour (@WebMvcTest otherwise registers Filter beans into the chain).
 @WebMvcTest(value = DlqController.class,
     excludeFilters = @Filter(type = FilterType.ASSIGNABLE_TYPE, classes = AdminSecretFilter.class))
-@Import(GlobalExceptionHandler.class)
+@Import({
+    GlobalExceptionHandler.class,
+    DlqService.class,
+    DlqControllerTest.SqsConfiguration.class
+})
 class DlqControllerTest {
 
     private static final String BASE_PATH = "/dlq/notifications";
     private static final String REPLAY_ALL_PATH = BASE_PATH + "/replay-all";
     private static final String DELETE_ALL_PATH = BASE_PATH + "/delete-all";
 
+    @TestConfiguration
+    static class SqsConfiguration {
+        @Bean
+        NotificationSqsConfig notificationSqsConfig() {
+            return DlqSqsStubs.sqsConfig(DLQ_URL);
+        }
+    }
+
     @Autowired
     private MockMvc mockMvc;
 
     @MockitoBean
-    private DlqService dlqService;
+    private SqsAsyncClient sqsAsyncClient;
+
+    private DlqSqsStubs sqs;
+
+    @BeforeEach
+    void emptyQueue() {
+        sqs = new DlqSqsStubs(sqsAsyncClient);
+        sqs.stubGetCount("0");
+        sqs.stubReceive(EMPTY);
+        sqs.stubStartMoveTask();
+        sqs.stubPurgeQueue();
+    }
 
     @Test
     void list_returnsMessagesAndCount_inSnakeCase() throws Exception {
-        when(dlqService.list(10)).thenReturn(new DlqListResponse(
-            List.of(new DlqMessage("id-1", "group-1", "dedup-1", 3, "{\"key\":\"a\"}")), 5L));
+        Message message = sqs.message("id-1", "{\"key\":\"a\"}", 3, "rh-1");
+        sqs.stubGetCount("5");
+        sqs.stubReceive(sqs.batch(message), EMPTY);
+        sqs.stubChangeVisibilityBatch();
 
         mockMvc.perform(get(BASE_PATH))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.approximate_count").value(5))
             .andExpect(jsonPath("$.messages[0].id").value("id-1"))
-            .andExpect(jsonPath("$.messages[0].message_group_id").value("group-1"))
+            .andExpect(jsonPath("$.messages[0].message_group_id").value(GROUP_ID))
             .andExpect(jsonPath("$.messages[0].approximate_receive_count").value(3));
     }
 
     @Test
-    void list_passesLimitQueryParamToService() throws Exception {
-        when(dlqService.list(3)).thenReturn(new DlqListResponse(List.of(), 0L));
-
+    void list_asksSqsForNoMoreThanTheLimitQueryParam() throws Exception {
         mockMvc.perform(get(BASE_PATH).param("limit", "3"))
             .andExpect(status().isOk());
 
-        verify(dlqService).list(3);
+        assertThat(sqs.capturedReceiveRequest().maxNumberOfMessages()).isEqualTo(3);
     }
 
     @Test
@@ -70,7 +102,7 @@ class DlqControllerTest {
         mockMvc.perform(get(BASE_PATH).param("limit", "100000"))
             .andExpect(status().isBadRequest());
 
-        verifyNoInteractions(dlqService);
+        verifyNoInteractions(sqsAsyncClient);
     }
 
     @Test
@@ -78,62 +110,76 @@ class DlqControllerTest {
         mockMvc.perform(get(BASE_PATH).param("limit", "0"))
             .andExpect(status().isBadRequest());
 
-        verifyNoInteractions(dlqService);
+        verifyNoInteractions(sqsAsyncClient);
     }
 
     @Test
-    void replayAll_invokesService() throws Exception {
+    void replayAll_startsTheMoveTask() throws Exception {
         mockMvc.perform(post(REPLAY_ALL_PATH))
             .andExpect(status().isAccepted());
 
-        verify(dlqService).replayAll();
+        assertThat(sqs.capturedMoveTaskRequest().sourceArn()).isEqualTo(DLQ_ARN);
     }
 
     @Test
-    void replayAll_succeeds_whenUserIdHeaderSupplied() throws Exception {
-        mockMvc.perform(post(REPLAY_ALL_PATH).header("User-Id", "operator-1"))
-            .andExpect(status().isAccepted());
+    void replayAll_logsTheUserIdHeaderInUserId() {
+        List<ILoggingEvent> lines = CapturedLogs.loggedBy(DlqController.class, () ->
+            mockMvc.perform(post(REPLAY_ALL_PATH).header("User-Id", "operator-1"))
+                .andExpect(status().isAccepted()));
 
-        verify(dlqService).replayAll();
+        CapturedLogs.assertOneLineWithFields(
+            lines, Level.INFO, "DLQ replay-all requested", Map.of("user.id", "operator-1"));
+    }
+
+    @Test
+    void replayAll_logsNoUserId_whenNoUserIdHeaderIsSent() {
+        List<ILoggingEvent> lines = CapturedLogs.loggedBy(DlqController.class, () ->
+            mockMvc.perform(post(REPLAY_ALL_PATH))
+                .andExpect(status().isAccepted()));
+
+        CapturedLogs.assertOneLineWithFields(
+            lines, Level.INFO, "DLQ replay-all requested", Map.of());
     }
 
     @Test
     void replayAll_returnsBadGateway_whenAnotherMoveTaskIsAlreadyRunning() throws Exception {
-        // Matches what the real DlqService throws: join() wraps the SDK exception in a CompletionException.
-        doThrow(new CompletionException(SqsException.builder()
-            .message("A message move task is already in progress")
-            .awsErrorDetails(AwsErrorDetails.builder()
-                .errorCode("AWS.SimpleQueueService.MessageMoveTask.LimitExceeded")
-                .build())
-            .build()))
-            .when(dlqService).replayAll();
+        sqs.stubStartMoveTaskAlreadyRunning();
 
         mockMvc.perform(post(REPLAY_ALL_PATH))
             .andExpect(status().isBadGateway());
     }
 
     @Test
-    void deleteAll_invokesService() throws Exception {
+    void deleteAll_purgesTheQueue() throws Exception {
         mockMvc.perform(post(DELETE_ALL_PATH))
             .andExpect(status().isAccepted());
 
-        verify(dlqService).deleteAll();
+        assertThat(sqs.capturedPurgeRequest().queueUrl()).isEqualTo(DLQ_URL);
     }
 
     @Test
-    void deleteAll_succeeds_whenUserIdHeaderSupplied() throws Exception {
-        mockMvc.perform(post(DELETE_ALL_PATH).header("User-Id", "operator-1"))
-            .andExpect(status().isAccepted());
+    void deleteAll_logsTheUserIdHeaderInUserId() {
+        List<ILoggingEvent> lines = CapturedLogs.loggedBy(DlqController.class, () ->
+            mockMvc.perform(post(DELETE_ALL_PATH).header("User-Id", "operator-1"))
+                .andExpect(status().isAccepted()));
 
-        verify(dlqService).deleteAll();
+        CapturedLogs.assertOneLineWithFields(
+            lines, Level.INFO, "DLQ delete-all requested", Map.of("user.id", "operator-1"));
+    }
+
+    @Test
+    void deleteAll_logsNoUserId_whenNoUserIdHeaderIsSent() {
+        List<ILoggingEvent> lines = CapturedLogs.loggedBy(DlqController.class, () ->
+            mockMvc.perform(post(DELETE_ALL_PATH))
+                .andExpect(status().isAccepted()));
+
+        CapturedLogs.assertOneLineWithFields(
+            lines, Level.INFO, "DLQ delete-all requested", Map.of());
     }
 
     @Test
     void deleteAll_returnsBadGateway_whenPurgeAlreadyInProgress() throws Exception {
-        doThrow(new CompletionException(PurgeQueueInProgressException.builder()
-            .message("Purge already in progress")
-            .build()))
-            .when(dlqService).deleteAll();
+        sqs.stubPurgeQueueAlreadyInProgress();
 
         mockMvc.perform(post(DELETE_ALL_PATH))
             .andExpect(status().isBadGateway());

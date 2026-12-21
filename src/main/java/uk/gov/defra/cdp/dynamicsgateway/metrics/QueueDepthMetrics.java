@@ -5,6 +5,8 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.util.function.LongSupplier;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
+import uk.gov.defra.cdp.dynamicsgateway.logging.NamedValuesText;
 import uk.gov.defra.cdp.dynamicsgateway.notification.DlqService;
 import uk.gov.defra.cdp.dynamicsgateway.notification.NotificationQueueService;
 
@@ -39,7 +41,9 @@ public class QueueDepthMetrics {
     try {
       return (double) readDepth.getAsLong();
     } catch (RuntimeException e) {
-      log.warn("Could not read the depth of queue {}", queue, e);
+      LogFields.withTenantMessage(log.atWarn(), NamedValuesText.of("queue", queue))
+          .setCause(e)
+          .log("Could not read the depth of queue");
       return Double.NaN;
     }
   }

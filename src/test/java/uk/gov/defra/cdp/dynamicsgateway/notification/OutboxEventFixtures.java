@@ -14,6 +14,7 @@ public final class OutboxEventFixtures {
     public static final String DEFAULT_AGGREGATE_TYPE = "Notification";
     public static final String DEFAULT_SUB_TYPE = "GBN-AG";
     public static final String DEFAULT_AGGREGATE_ID = "Imports.Notification.GBN-AG.GBN-AG-26-001";
+    public static final String DEFAULT_REFERENCE = "GBN-AG-26-001";
     public static final long DEFAULT_AGGREGATE_VERSION = 1L;
     public static final String DEFAULT_EVENT_TYPE = "uk.gov.defra.imports.notification.NotificationSubmitted";
 
