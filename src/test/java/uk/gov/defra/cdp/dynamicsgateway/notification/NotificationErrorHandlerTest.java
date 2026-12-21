@@ -156,6 +156,32 @@ class NotificationErrorHandlerTest {
             "permanent");
     }
 
+    @Test
+    void handle_shouldLogTheOutcomeUnderTheCorrelationIdAsTraceId() {
+        Message<Object> msg = new GenericMessage<>("test-body",
+            Map.of(NotificationSqsListener.CORRELATION_ID_ATTRIBUTE, "correlation-1"));
+
+        List<ILoggingEvent> lines = loggedBy(NotificationErrorHandler.class,
+            () -> handler.handle(msg, new SqsNonRetryableException("permanent")));
+
+        assertThat(lines).singleElement()
+            .satisfies(line -> assertThat(line.getMDCPropertyMap()).containsEntry("trace.id", "correlation-1"));
+    }
+
+    @Test
+    void handle_shouldLogTheOutcomeUnderTheSqsMessageIdAsTraceId_whenThereIsNoCorrelationId() {
+        Message<Object> msg = message();
+
+        List<ILoggingEvent> lines = loggedBy(NotificationErrorHandler.class,
+            () -> assertThatThrownBy(() -> handler.handle(
+                    msg, new SqsRetryableException("transient", new RuntimeException("timeout"))))
+                .isInstanceOf(SqsRetryableException.class));
+
+        assertThat(lines).singleElement()
+            .satisfies(line -> assertThat(line.getMDCPropertyMap())
+                .containsEntry("trace.id", msg.getHeaders().getId().toString()));
+    }
+
     private GenericMessage<Object> message() {
         return new GenericMessage<>("test-body");
     }

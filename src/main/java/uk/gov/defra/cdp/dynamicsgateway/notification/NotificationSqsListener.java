@@ -26,6 +26,7 @@ import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsNonRetryableException;
 import uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput;
 import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
 import uk.gov.defra.cdp.dynamicsgateway.logging.NamedValuesText;
+import uk.gov.defra.cdp.dynamicsgateway.logging.TraceContext;
 import uk.gov.defra.cdp.dynamicsgateway.notification.outbox.OutboxEvent;
 
 /**
@@ -35,6 +36,8 @@ import uk.gov.defra.cdp.dynamicsgateway.notification.outbox.OutboxEvent;
 @Slf4j
 @Component
 public class NotificationSqsListener {
+
+    public static final String CORRELATION_ID_ATTRIBUTE = "correlationId";
 
     static final Set<String> EXTERNAL_EVENT_TYPES = Set.of(
         "uk.gov.defra.imports.notification.NotificationSubmitted",
@@ -97,8 +100,20 @@ public class NotificationSqsListener {
                 required = false) String deduplicationId,
             @Header(name = SqsHeaders.MessageSystemAttributes.SQS_APPROXIMATE_RECEIVE_COUNT,
                 required = false) String receiveCount,
+            @Header(name = CORRELATION_ID_ATTRIBUTE, required = false) String correlationId,
             @Header(MessageHeaders.ID) UUID sqsMessageId) {
 
+        TraceContext.runWithTraceId(
+            traceIdOf(correlationId, sqsMessageId),
+            () -> handle(body, aggregateId, deduplicationId, receiveCount, sqsMessageId));
+    }
+
+    static String traceIdOf(String correlationId, UUID sqsMessageId) {
+        return correlationId != null && !correlationId.isBlank() ? correlationId : sqsMessageId.toString();
+    }
+
+    private void handle(
+            String body, String aggregateId, String deduplicationId, String receiveCount, UUID sqsMessageId) {
         LogFields.withTenantMessage(
                 withNotification(log.atInfo(), aggregateId),
                 NamedValuesText.of(

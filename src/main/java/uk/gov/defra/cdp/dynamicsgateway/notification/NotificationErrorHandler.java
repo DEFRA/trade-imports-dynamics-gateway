@@ -10,10 +10,12 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.Message;
+import org.springframework.messaging.MessageHeaders;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsNonRetryableException;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsRetryableException;
 import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
 import uk.gov.defra.cdp.dynamicsgateway.logging.NamedValuesText;
+import uk.gov.defra.cdp.dynamicsgateway.logging.TraceContext;
 
 @Slf4j
 public class NotificationErrorHandler implements ErrorHandler<Object> {
@@ -34,6 +36,13 @@ public class NotificationErrorHandler implements ErrorHandler<Object> {
 
     @Override
     public void handle(Message<Object> message, Throwable t) {
+        MessageHeaders headers = message.getHeaders();
+        String correlationId = headers.get(NotificationSqsListener.CORRELATION_ID_ATTRIBUTE, String.class);
+        TraceContext.runWithTraceId(
+            NotificationSqsListener.traceIdOf(correlationId, headers.getId()), () -> retryOrDiscard(message, t));
+    }
+
+    private void retryOrDiscard(Message<Object> message, Throwable t) {
         Throwable loggedCause = loggedCauseOf(t);
         if (loggedCause instanceof SqsRetryableException retryableException) {
             retryCounter.increment();

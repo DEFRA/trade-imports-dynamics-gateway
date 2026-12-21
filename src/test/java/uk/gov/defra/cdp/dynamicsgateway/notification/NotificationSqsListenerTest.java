@@ -72,6 +72,7 @@ class NotificationSqsListenerTest {
     private static final String EVENT_ID = "evt-99999999-8888-7777-6666-555555555555";
     private static final String RECEIVE_COUNT = "1";
     private static final UUID SQS_MESSAGE_ID = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+    private static final String CORRELATION_ID = "0d0207708197a1a184aa0026b74be19a";
     private static final String VALID_BODY =
         "{\"aggregateId\":\"" + AGGREGATE_ID
             + "\",\"eventType\":\"uk.gov.defra.imports.notification.NotificationSubmitted\"}";
@@ -111,16 +112,37 @@ class NotificationSqsListenerTest {
 
     @Test
     void receive_shouldForwardToAsb_whenValid() {
-        listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID);
+        listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID);
 
         assertEveryVersionPublished(VALID_BODY, DEDUP_ID);
         assertForwardedAndFailed(SCHEMA_VERSIONS, List.of());
     }
 
     @Test
+    void receive_shouldLogUnderTheCorrelationIdAsTraceId_soTheEventJoinsTheRequestThatPublishedIt() {
+        List<ILoggingEvent> lines = loggedBy(NotificationSqsListener.class,
+            () -> listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID));
+
+        assertThat(lines)
+            .isNotEmpty()
+            .allSatisfy(line -> assertThat(line.getMDCPropertyMap()).containsEntry("trace.id", CORRELATION_ID));
+    }
+
+    @Test
+    void receive_shouldLogUnderTheSqsMessageIdAsTraceId_whenTheEventCarriesNoCorrelationId() {
+        List<ILoggingEvent> lines = loggedBy(NotificationSqsListener.class,
+            () -> listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, null, SQS_MESSAGE_ID));
+
+        assertThat(lines)
+            .isNotEmpty()
+            .allSatisfy(line ->
+                assertThat(line.getMDCPropertyMap()).containsEntry("trace.id", SQS_MESSAGE_ID.toString()));
+    }
+
+    @Test
     void receive_shouldLogTheBareReferenceInEventReferenceAndTheOtherValuesInTenantMessage() {
         List<ILoggingEvent> lines = loggedBy(NotificationSqsListener.class,
-            () -> listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID));
+            () -> listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID));
 
         assertOneLineWithFields(
             lines,
@@ -134,7 +156,7 @@ class NotificationSqsListenerTest {
 
     @Test
     void receive_shouldForwardWithGeneratedUuid_whenDedupHeaderAbsentAndNoEventId() {
-        listener.receive(VALID_BODY, AGGREGATE_ID, null, RECEIVE_COUNT, SQS_MESSAGE_ID);
+        listener.receive(VALID_BODY, AGGREGATE_ID, null, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID);
 
         List<String> messageIds = sentMessageIds();
         assertThatCode(() -> UUID.fromString(messageIds.get(0))).doesNotThrowAnyException();
@@ -144,7 +166,7 @@ class NotificationSqsListenerTest {
 
     @Test
     void receive_shouldUseBodyEventIdAsAsbMessageId_whenPresent_evenIfDedupHeaderDiffers() {
-        listener.receive(ENVELOPED_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID);
+        listener.receive(ENVELOPED_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID);
 
         assertEveryVersionPublished(ENVELOPED_BODY, EVENT_ID);
         assertForwardedAndFailed(SCHEMA_VERSIONS, List.of());
@@ -152,7 +174,7 @@ class NotificationSqsListenerTest {
 
     @Test
     void receive_shouldTreatBlankDedupHeaderAsAbsent_andMintAGeneratedId() {
-        listener.receive(VALID_BODY, AGGREGATE_ID, "   ", RECEIVE_COUNT, SQS_MESSAGE_ID);
+        listener.receive(VALID_BODY, AGGREGATE_ID, "   ", RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID);
 
         List<String> messageIds = sentMessageIds();
         assertThatCode(() -> UUID.fromString(messageIds.get(0))).doesNotThrowAnyException();
@@ -162,7 +184,7 @@ class NotificationSqsListenerTest {
 
     @Test
     void receive_shouldForward_whenReceiveCountHeaderAbsent() {
-        listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, null, SQS_MESSAGE_ID);
+        listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, null, CORRELATION_ID, SQS_MESSAGE_ID);
 
         assertEveryVersionPublished(VALID_BODY, DEDUP_ID);
         assertForwardedAndFailed(SCHEMA_VERSIONS, List.of());
@@ -170,7 +192,7 @@ class NotificationSqsListenerTest {
 
     @Test
     void receive_shouldPublishReSerialisedPimsPayload_notRawBody() {
-        listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID);
+        listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID);
 
         String firstBody = sentToServiceBus.getFirst().getBody().toString();
         assertThat(firstBody).isNotEqualTo(VALID_BODY);
@@ -179,7 +201,7 @@ class NotificationSqsListenerTest {
 
     @Test
     void receive_shouldThrowNonRetryable_whenAggregateIdIsNull() {
-        assertThatThrownBy(() -> listener.receive(VALID_BODY, null, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID))
+        assertThatThrownBy(() -> listener.receive(VALID_BODY, null, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID))
             .isInstanceOf(SqsNonRetryableException.class)
             .hasMessage("Missing or blank MESSAGE_GROUP_ID");
 
@@ -188,7 +210,7 @@ class NotificationSqsListenerTest {
 
     @Test
     void receive_shouldThrowNonRetryable_whenAggregateIdIsBlank() {
-        assertThatThrownBy(() -> listener.receive(VALID_BODY, "  ", DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID))
+        assertThatThrownBy(() -> listener.receive(VALID_BODY, "  ", DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID))
             .isInstanceOf(SqsNonRetryableException.class)
             .hasMessageContaining("MESSAGE_GROUP_ID");
 
@@ -197,7 +219,7 @@ class NotificationSqsListenerTest {
 
     @Test
     void receive_shouldThrowNonRetryable_whenBodyIsNull() {
-        assertThatThrownBy(() -> listener.receive(null, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID))
+        assertThatThrownBy(() -> listener.receive(null, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID))
             .isInstanceOf(SqsNonRetryableException.class)
             .hasMessage("Empty message body");
 
@@ -206,7 +228,7 @@ class NotificationSqsListenerTest {
 
     @Test
     void receive_shouldThrowNonRetryable_whenBodyIsBlank() {
-        assertThatThrownBy(() -> listener.receive("  ", AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID))
+        assertThatThrownBy(() -> listener.receive("  ", AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID))
             .isInstanceOf(SqsNonRetryableException.class)
             .hasMessage("Empty message body");
 
@@ -216,7 +238,7 @@ class NotificationSqsListenerTest {
     @Test
     void receive_shouldThrowNonRetryable_whenBodyIsInvalidJson() {
         assertThatThrownBy(
-            () -> listener.receive("not-json", AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID))
+            () -> listener.receive("not-json", AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID))
             .isInstanceOf(SqsNonRetryableException.class)
             .hasMessageContaining("not valid JSON");
 
@@ -227,7 +249,7 @@ class NotificationSqsListenerTest {
     void receive_shouldGiveTheDiscardLineNoPartOfTheBody_whenTheBodyIsNotJsonAndHoldsAName() {
         String bodyHoldingAName = "Alice Example, 1 High Street";
         SqsNonRetryableException thrown = catchThrowableOfType(SqsNonRetryableException.class,
-            () -> listener.receive(bodyHoldingAName, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID));
+            () -> listener.receive(bodyHoldingAName, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID));
 
         JsonNode discardLine = discardLineFor(thrown);
 
@@ -243,7 +265,7 @@ class NotificationSqsListenerTest {
             + "\",\"eventType\":\"uk.gov.defra.imports.notification.NotificationSubmitted\""
             + ",\"aggregateVersion\":\"Alice Example\"}";
         SqsNonRetryableException thrown = catchThrowableOfType(SqsNonRetryableException.class,
-            () -> listener.receive(bodyWithANameInAField, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID));
+            () -> listener.receive(bodyWithANameInAField, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID));
 
         JsonNode discardLine = discardLineFor(thrown);
 
@@ -259,7 +281,7 @@ class NotificationSqsListenerTest {
                 + ",\"brandNewBackendField\":\"unexpected\"}";
 
         assertThatThrownBy(
-            () -> listener.receive(bodyWithNewField, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID))
+            () -> listener.receive(bodyWithNewField, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID))
             .isInstanceOf(SqsNonRetryableException.class);
 
         assertThat(sentToServiceBus).isEmpty();
@@ -271,7 +293,7 @@ class NotificationSqsListenerTest {
         givenSendFailsAfterRecording(ServiceBusFailures::transientSendFailure);
 
         assertThatThrownBy(
-            () -> listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID))
+            () -> listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID))
             .isInstanceOf(SqsRetryableException.class);
 
         verify(senderClient, times(1)).sendMessage(any(ServiceBusMessage.class));
@@ -284,7 +306,7 @@ class NotificationSqsListenerTest {
         givenSendFailsAfterRecording(ServiceBusFailures::nonTransientSendFailure);
 
         assertThatThrownBy(
-            () -> listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID))
+            () -> listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID))
             .isInstanceOf(SqsNonRetryableException.class);
 
         verify(senderClient, times(1)).sendMessage(any(ServiceBusMessage.class));
@@ -298,7 +320,7 @@ class NotificationSqsListenerTest {
         NotificationSqsListener listenerWithFailingMapper = listenerWhoseMapperFailsFor(failingVersion);
 
         assertThatCode(
-            () -> listenerWithFailingMapper.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID))
+            () -> listenerWithFailingMapper.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID))
             .doesNotThrowAnyException();
 
         assertOnlyFailed(failingVersion);
@@ -309,7 +331,7 @@ class NotificationSqsListenerTest {
         NotificationSqsListener listenerWithFailingMapper = listenerWhoseMapperFailsFor("0.3.0");
 
         List<ILoggingEvent> lines = loggedBy(NotificationSqsListener.class,
-            () -> listenerWithFailingMapper.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID));
+            () -> listenerWithFailingMapper.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID));
 
         String failureMessage = "Failed to map or publish PIMS payload; required version already forwarded, "
             + "message not retried for this failure";
@@ -347,7 +369,7 @@ class NotificationSqsListenerTest {
             return recordSent(invocation);
         }).when(senderClient).sendMessage(any(ServiceBusMessage.class));
 
-        assertThatCode(() -> listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID))
+        assertThatCode(() -> listener.receive(VALID_BODY, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID))
             .doesNotThrowAnyException();
 
         for (String version : SCHEMA_VERSIONS) {
@@ -363,7 +385,7 @@ class NotificationSqsListenerTest {
         String body = "{\"aggregateId\":\"" + AGGREGATE_ID
             + "\",\"eventType\":\"uk.gov.defra.imports.notification.NotificationSubmissionAmended\"}";
 
-        listener.receive(body, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID);
+        listener.receive(body, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID);
 
         assertEveryVersionPublished(body, DEDUP_ID);
         assertForwardedAndFailed(SCHEMA_VERSIONS, List.of());
@@ -379,7 +401,7 @@ class NotificationSqsListenerTest {
         String body = "{\"aggregateId\":\"" + AGGREGATE_ID
             + "\",\"eventType\":\"" + eventType + "\"}";
 
-        listener.receive(body, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID);
+        listener.receive(body, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID);
 
         assertThat(sentToServiceBus).isEmpty();
         assertForwardedAndFailed(List.of(), List.of());
@@ -391,7 +413,7 @@ class NotificationSqsListenerTest {
             + "\",\"eventType\":\"uk.gov.defra.unknown.SomeInternalEvent\"}";
 
         List<ILoggingEvent> lines = loggedBy(NotificationSqsListener.class,
-            () -> listener.receive(body, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, SQS_MESSAGE_ID));
+            () -> listener.receive(body, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID));
 
         String dropMessage = "Dropping non-external event type";
         ILoggingEvent drop = assertOneLine(eventsWithMessage(lines, dropMessage), Level.INFO, dropMessage);
