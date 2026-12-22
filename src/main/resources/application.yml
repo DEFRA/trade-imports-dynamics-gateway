@@ -109,9 +109,9 @@ logging:
     uk.gov.defra.cdp.dynamicsgateway: ${LOG_LEVEL:DEBUG}
     org.springframework: ${LOGGING_LEVEL_ORG_SPRINGFRAMEWORK:INFO}
     org.springframework.web: ${LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB:INFO}
-    # Azure Service Bus SDK logs AMQP link/session lifecycle ("az.sdk.message") at INFO, which floods
-    # the logs (especially against the local ASB emulator's reconnect churn). WARN keeps real problems.
-    com.azure: ${LOGGING_LEVEL_COM_AZURE:WARN}
+    # The Azure Service Bus SDK logs its AMQP link and session lifecycle at INFO and WARN, including
+    # routine idle-connection closes, as raw JSON. Every failed send is logged by QueueMessageSender.
+    com.azure: ${LOGGING_LEVEL_COM_AZURE:ERROR}
 
 info:
   app:
