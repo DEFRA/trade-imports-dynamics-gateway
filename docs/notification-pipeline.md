@@ -48,6 +48,11 @@ Why the SQS-to-ASB pipeline behaves as it does. The README covers configuration 
 - On CDP, `ProxyConfig` sets the JVM proxy properties from `HTTP_PROXY`, and Netty's default proxy settings read them when the client is built. `AwsConfig` depends on `proxyConfig`, so the client is built after the proxy properties are set. `SqsThroughCdpProxyIT` calls the application's SQS client over HTTPS to Floci through a Squid proxy, and checks Squid tunnelled the call, so a client built without the proxy fails it.
 - `SqsThroughCdpProxyIT` trusts Floci's CA by setting the JVM trust-store properties while its class runs, and clears them after it, because the application's SQS client takes its trust from those properties. The JVM's default `SSLContext` is built once, from whatever trust store is set when something first asks for it. If that happens while Floci's store is set, every later test class in the same Failsafe fork that relies on the default `SSLContext` trusts only Floci. A test that needs public CAs and fails only after this class has run is that, not a flaky test.
 
+## Service Bus transport
+
+- On CDP the sender uses `AMQP_WEB_SOCKETS`, so it reaches the namespace on port 443 through the CDP proxy. The emulator cannot do websockets, so the stack and the integration tests that send messages use plain `AMQP` with no proxy.
+- `ServiceBusThroughCdpProxyIT` builds the sender the application builds, with websockets and the proxy options taken from `HTTP_PROXY`, points it at a namespace through a Squid proxy, and checks Squid saw a `CONNECT` to the namespace on port 443. The namespace does not exist, so the send itself fails; the test proves only the path to the proxy, which is the part no other test takes.
+
 ## DLQ browsing
 
 - A list samples the queue depth before receiving. Receiving hides messages, and `ApproximateNumberOfMessages` counts only visible ones, so a later reading would be short by the page just received.
