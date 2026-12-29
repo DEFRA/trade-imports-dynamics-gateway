@@ -31,7 +31,7 @@ This gateway runs as part of that stack (the `servicebus` profile provides a
 local Azure Service Bus emulator for it to talk to). The stack stages this
 repo's `servicebus/servicebus-config.json` as the emulator's entity config.
 The integration tests, by contrast, are self-contained — they spin up their
-own emulator via Testcontainers (`mvn verify`), no running stack required.
+own emulator via Testcontainers (`./mvnw verify`), no running stack required.
 
 ### Configuration
 
@@ -148,13 +148,13 @@ spec is served at `/v3/api-docs`. The Swagger UI is **enabled only in the `local
 Run unit tests only:
 
 ```bash
-mvn test
+./mvnw test
 ```
 
 Run the full build including integration tests:
 
 ```bash
-mvn verify
+./mvnw verify
 ```
 
 Integration tests use [Testcontainers](https://testcontainers.com/) to spin up a real Azure Service Bus emulator (backed by SQL Server) and Floci (SQS) to verify end-to-end message delivery across both ingress paths. Docker must be running.
@@ -166,13 +166,13 @@ Floci scopes SQS queues per region, so the integration tests' SQS client and the
 Run the application with the `local` Spring profile, which enables the Floci endpoint override and additional actuator endpoints for debugging:
 
 ```bash
-mvn spring-boot:run -Dspring-boot.run.profiles=local
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
 Or equivalently:
 
 ```bash
-SPRING_PROFILES_ACTIVE=local mvn spring-boot:run
+SPRING_PROFILES_ACTIVE=local ./mvnw spring-boot:run
 ```
 
 The `local` profile defaults to plain AMQP against the emulator on `localhost:5672`
