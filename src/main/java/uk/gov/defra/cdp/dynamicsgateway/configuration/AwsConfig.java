@@ -6,15 +6,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.DependsOn;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.retry.RetryMode;
+import software.amazon.awssdk.http.nio.netty.NettyNioAsyncHttpClient;
 import software.amazon.awssdk.regions.Region;
-import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.S3ClientBuilder;
-import software.amazon.awssdk.services.s3.S3Configuration;
 import io.awspring.cloud.sqs.config.SqsMessageListenerContainerFactory;
 import io.micrometer.core.instrument.MeterRegistry;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
@@ -27,6 +26,7 @@ import uk.gov.defra.cdp.dynamicsgateway.notification.NotificationErrorHandler;
 
 @Slf4j
 @Configuration
+@DependsOn("proxyConfig")
 @EnableConfigurationProperties(NotificationSqsConfig.class)
 public class AwsConfig {
 
@@ -43,6 +43,7 @@ public class AwsConfig {
     @Bean
     public SqsAsyncClient sqsAsyncClient(SqsCallRecorder sqsCallRecorder) {
         SqsAsyncClientBuilder builder = SqsAsyncClient.builder()
+            .httpClientBuilder(NettyNioAsyncHttpClient.builder())
             .region(Region.of(region))
             .credentialsProvider(resolveCredentialsProvider())
             .overrideConfiguration(c -> c
@@ -70,19 +71,6 @@ public class AwsConfig {
             .build();
     }
 
-    @Bean
-    public S3Client s3Client() {
-        S3ClientBuilder builder = S3Client.builder()
-            .region(Region.of(region))
-            .credentialsProvider(resolveCredentialsProvider())
-            .overrideConfiguration(c -> c
-                .retryStrategy(RetryMode.ADAPTIVE_V2)
-                .apiCallTimeout(Duration.ofSeconds(30))
-                .apiCallAttemptTimeout(Duration.ofSeconds(10)));
-        applyEndpointOverride(builder);
-        return builder.build();
-    }
-
     private boolean hasEndpointOverride() {
         return appAwsConfig.endpointOverride() != null
             && !appAwsConfig.endpointOverride().isBlank();
@@ -104,16 +92,6 @@ public class AwsConfig {
             log.warn("APP_AWS_ENDPOINT_OVERRIDE is set but static credentials are absent — falling back to DefaultCredentialsProvider");
         }
         return DefaultCredentialsProvider.builder().build();
-    }
-
-    private void applyEndpointOverride(S3ClientBuilder builder) {
-        if (!hasEndpointOverride()) {
-            return;
-        }
-        builder.endpointOverride(loggedEndpointOverride("Using S3 endpoint override"))
-            .serviceConfiguration(S3Configuration.builder()
-                .pathStyleAccessEnabled(true)
-                .build());
     }
 
     private URI loggedEndpointOverride(String message) {

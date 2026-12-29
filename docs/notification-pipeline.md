@@ -35,8 +35,18 @@ Why the SQS-to-ASB pipeline behaves as it does. The README covers configuration 
 - Retryable: the handler rethrows, the message is not acknowledged, and SQS redelivers it after the visibility timeout. After `maxReceiveCount` receives SQS moves it to the DLQ.
 - Not retryable: the handler returns normally, so the message is acknowledged and deleted.
 - The listener logs the SQS receive count, in `tenant.message`, on every receipt, so a failing message's progress towards the DLQ is visible. SQS moves it to the DLQ itself, so the gateway writes no log at that moment.
-- `AwsConfig` always builds the SQS and S3 clients itself, so it can set their retry mode and timeouts, add the call recorder to the SQS client, and, when an override is set, the endpoint override (and path-style access for S3), which Spring Cloud AWS applies only through its own properties.
+- `AwsConfig` always builds the SQS client itself, so it can set its retry mode and timeout, add the call recorder and, when an override is set, the endpoint override, which Spring Cloud AWS applies only through its own properties.
 - The listener's `maxMessagesPerPoll` equals its `maxConcurrentMessages`, because Spring Cloud AWS requires the poll batch to be no larger than the concurrency ceiling, and fetching more messages than can be processed at once gains nothing.
+
+## AWS SDK HTTP clients
+
+- The gateway calls AWS only through the async `SqsAsyncClient`, and `AwsConfig` sets Netty (`netty-nio-client`) as its HTTP client rather than leaving the SDK to pick one from the classpath.
+- No sync AWS client is built, so the pom excludes the sync HTTP client the `sqs` module brings at runtime (`apache5-client`, and with it Apache HttpClient 5). A mismatched `httpclient5` and `httpcore5` therefore has nothing to break here: such a pair builds and passes plain-HTTP tests, while the path the clients take on CDP, HTTPS through the proxy, runs code those tests never reach.
+- The `aws-http-clients` Maven Enforcer execution keeps it that way. Its `bannedDependencies` rule fails the build when any `org.apache.httpcomponents.client5` or `core5` artifact reaches the compile or runtime classpath, at whatever version, so a version set through a property is caught as well as a declared one. Its `dependencyConvergence` rule fails it when a declared AWS SDK module version differs from the one the rest of the tree resolves to.
+- A change that needs a sync AWS client, such as S3, declares `apache5-client`, sets `Apache5HttpClient` on the client's builder, takes the HttpClient 5 versions from Spring Boot with no override, replaces the ban with a guard on that pair, and adds a test that calls the client over HTTPS through a proxy, as `SqsThroughCdpProxyIT` does for SQS.
+- Tests build their own sync `SqsClient` to set up queues, through `FlociSqsClients`, which sets `UrlConnectionHttpClient` on the builder. `url-connection-client` is on the test classpath for them only.
+- On CDP, `ProxyConfig` sets the JVM proxy properties from `HTTP_PROXY`, and Netty's default proxy settings read them when the client is built. `AwsConfig` depends on `proxyConfig`, so the client is built after the proxy properties are set. `SqsThroughCdpProxyIT` calls the application's SQS client over HTTPS to Floci through a Squid proxy, and checks Squid tunnelled the call, so a client built without the proxy fails it.
+- `SqsThroughCdpProxyIT` trusts Floci's CA by setting the JVM trust-store properties while its class runs, and clears them after it, because the application's SQS client takes its trust from those properties. The JVM's default `SSLContext` is built once, from whatever trust store is set when something first asks for it. If that happens while Floci's store is set, every later test class in the same Failsafe fork that relies on the default `SSLContext` trusts only Floci. A test that needs public CAs and fails only after this class has run is that, not a flaky test.
 
 ## DLQ browsing
 

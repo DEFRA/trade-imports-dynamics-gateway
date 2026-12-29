@@ -26,7 +26,7 @@
     <sonar.organization>defra</sonar.organization>
     <sonar.cpd.exclusions>**/notification/pims/gbnag*/**,**/notification/pims/PimsEventV*.java,**/notification/Pims*MapperV*.java</sonar.cpd.exclusions>
     <sonar.coverage.exclusions>.github/**</sonar.coverage.exclusions>
-    <aws-sdk.version>2.61.4</aws-sdk.version>
+    <amazon.awssdk.version>2.61.4</amazon.awssdk.version>
     <azure-sdk-bom.version>1.3.10</azure-sdk-bom.version>
     <azure-core-amqp.version>2.13.1</azure-core-amqp.version>
     <azure-messaging-servicebus.version>7.19.2</azure-messaging-servicebus.version>
@@ -45,7 +45,7 @@
       <dependency>
         <groupId>software.amazon.awssdk</groupId>
         <artifactId>bom</artifactId>
-        <version>${aws-sdk.version}</version>
+        <version>${amazon.awssdk.version}</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>
@@ -118,11 +118,17 @@
     </dependency>
     <dependency>
       <groupId>software.amazon.awssdk</groupId>
-      <artifactId>s3</artifactId>
+      <artifactId>sqs</artifactId>
+      <exclusions>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>apache5-client</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
     <dependency>
       <groupId>software.amazon.awssdk</groupId>
-      <artifactId>sqs</artifactId>
+      <artifactId>netty-nio-client</artifactId>
     </dependency>
     <dependency>
       <groupId>io.awspring.cloud</groupId>
@@ -165,6 +171,11 @@
       <version>2.18.1</version>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>url-connection-client</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -172,6 +183,36 @@
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>aws-http-clients</id>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <dependencyConvergence>
+                  <includes>
+                    <include>software.amazon.awssdk:*</include>
+                  </includes>
+                </dependencyConvergence>
+                <bannedDependencies>
+                  <excludes>
+                    <exclude>org.apache.httpcomponents.client5:*:*:*:compile</exclude>
+                    <exclude>org.apache.httpcomponents.client5:*:*:*:runtime</exclude>
+                    <exclude>org.apache.httpcomponents.core5:*:*:*:compile</exclude>
+                    <exclude>org.apache.httpcomponents.core5:*:*:*:runtime</exclude>
+                  </excludes>
+                  <message>The AWS SDK clients here run on Netty only. See "AWS SDK HTTP clients" in docs/notification-pipeline.md before adding Apache HttpClient 5 to the jar.</message>
+                </bannedDependencies>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

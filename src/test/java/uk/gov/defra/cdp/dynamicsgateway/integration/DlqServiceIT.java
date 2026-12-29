@@ -2,10 +2,11 @@ package uk.gov.defra.cdp.dynamicsgateway.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.asyncClientBuilder;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.syncClient;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.floci.testcontainers.FlociContainer;
-import java.net.URI;
 import java.time.Duration;
 import java.util.EnumMap;
 import java.util.Map;
@@ -15,9 +16,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.utility.DockerImageName;
-import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
-import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.CreateQueueRequest;
@@ -65,8 +63,8 @@ class DlqServiceIT {
 
     @BeforeAll
     static void createQueues() {
-        asyncSqsClient = buildAsyncSqsClient();
-        try (SqsClient sqs = localSqsClient()) {
+        asyncSqsClient = asyncClientBuilder(FLOCI, REGION).build();
+        try (SqsClient sqs = syncClient(FLOCI, REGION)) {
             dlqUrl = createFifoQueue(sqs, DLQ_QUEUE, Map.of());
             dlqArn = queueArn(sqs, dlqUrl);
             // StartMessageMoveTask rejects a queue with "Source queue must be configured as a Dead
@@ -177,7 +175,7 @@ class DlqServiceIT {
         dlqService.replayAll();
 
         // Then — the move task is registered...
-        try (SqsClient sqs = localSqsClient()) {
+        try (SqsClient sqs = syncClient(FLOCI, REGION)) {
             await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
                 assertThat(sqs.listMessageMoveTasks(ListMessageMoveTasksRequest.builder()
                         .sourceArn(dlqArn)
@@ -198,7 +196,7 @@ class DlqServiceIT {
      * replayAll's destination-less move task move it back.
      */
     private void seedDlqViaRedrive(String body, String group, String dedupId) {
-        try (SqsClient sqs = localSqsClient()) {
+        try (SqsClient sqs = syncClient(FLOCI, REGION)) {
             sqs.sendMessage(SendMessageRequest.builder()
                 .queueUrl(sourceUrl)
                 .messageBody(body)
@@ -215,7 +213,7 @@ class DlqServiceIT {
     }
 
     private void receiveWithoutDeleting(String url) {
-        try (SqsClient sqs = localSqsClient()) {
+        try (SqsClient sqs = syncClient(FLOCI, REGION)) {
             // Not deleted on purpose: each receive bumps ApproximateReceiveCount toward maxReceiveCount.
             sqs.receiveMessage(ReceiveMessageRequest.builder()
                 .queueUrl(url)
@@ -226,7 +224,7 @@ class DlqServiceIT {
     }
 
     private void seedDlq(String body, String group, String dedupId) {
-        try (SqsClient sqs = localSqsClient()) {
+        try (SqsClient sqs = syncClient(FLOCI, REGION)) {
             sqs.sendMessage(SendMessageRequest.builder()
                 .queueUrl(dlqUrl)
                 .messageBody(body)
@@ -237,7 +235,7 @@ class DlqServiceIT {
     }
 
     private int totalInQueue(String queueUrl) {
-        try (SqsClient sqs = localSqsClient()) {
+        try (SqsClient sqs = syncClient(FLOCI, REGION)) {
             var attributes = sqs.getQueueAttributes(GetQueueAttributesRequest.builder()
                     .queueUrl(queueUrl)
                     .attributeNames(
@@ -251,7 +249,7 @@ class DlqServiceIT {
     }
 
     private void purge(String queueUrl) {
-        try (SqsClient sqs = localSqsClient()) {
+        try (SqsClient sqs = syncClient(FLOCI, REGION)) {
             sqs.purgeQueue(PurgeQueueRequest.builder().queueUrl(queueUrl).build());
         } catch (Exception e) {
             log.debug("Queue purge skipped: {}", e.getMessage());
@@ -279,23 +277,5 @@ class DlqServiceIT {
                 .build())
             .attributes()
             .get(QueueAttributeName.QUEUE_ARN);
-    }
-
-    private static SqsClient localSqsClient() {
-        return SqsClient.builder()
-            .endpointOverride(URI.create(FLOCI.getEndpoint()))
-            .region(Region.of(REGION))
-            .credentialsProvider(StaticCredentialsProvider.create(
-                AwsBasicCredentials.create(FLOCI.getAccessKey(), FLOCI.getSecretKey())))
-            .build();
-    }
-
-    private static SqsAsyncClient buildAsyncSqsClient() {
-        return SqsAsyncClient.builder()
-            .endpointOverride(URI.create(FLOCI.getEndpoint()))
-            .region(Region.of(REGION))
-            .credentialsProvider(StaticCredentialsProvider.create(
-                AwsBasicCredentials.create(FLOCI.getAccessKey(), FLOCI.getSecretKey())))
-            .build();
     }
 }

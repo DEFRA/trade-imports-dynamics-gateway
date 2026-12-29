@@ -7,12 +7,13 @@ import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.SQ
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.SQS_RECEIVE_MESSAGE;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.durationCount;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.failureTotal;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.asyncClientBuilder;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.syncClient;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.floci.testcontainers.FlociContainer;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.CompletionException;
@@ -20,9 +21,6 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.utility.DockerImageName;
-import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
-import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
@@ -61,7 +59,7 @@ class SqsMetricsIT {
     @BeforeAll
     static void createQueues() {
         asyncSqsClient = buildAsyncSqsClient();
-        try (SqsClient sqs = localSqsClient()) {
+        try (SqsClient sqs = syncClient(FLOCI, REGION)) {
             listedDlqUrl = createFifoQueue(sqs, "listed-dlq.fifo");
             depthSourceUrl = createFifoQueue(sqs, "depth-source.fifo");
             depthDlqUrl = createFifoQueue(sqs, "depth-dlq.fifo");
@@ -147,7 +145,7 @@ class SqsMetricsIT {
     }
 
     private static void sendTo(String queueUrl, String body, String dedupId) {
-        try (SqsClient sqs = localSqsClient()) {
+        try (SqsClient sqs = syncClient(FLOCI, REGION)) {
             sqs.sendMessage(request -> request
                 .queueUrl(queueUrl)
                 .messageBody(body)
@@ -165,23 +163,10 @@ class SqsMetricsIT {
             .queueUrl();
     }
 
-    private static SqsClient localSqsClient() {
-        return SqsClient.builder()
-            .endpointOverride(URI.create(FLOCI.getEndpoint()))
-            .region(Region.of(REGION))
-            .credentialsProvider(StaticCredentialsProvider.create(
-                AwsBasicCredentials.create(FLOCI.getAccessKey(), FLOCI.getSecretKey())))
-            .build();
-    }
-
     private static SqsAsyncClient buildAsyncSqsClient() {
         SqsCallRecorder sqsCallRecorder =
             new SqsCallRecorder(new ExternalCallRecorder(METER_REGISTRY, LAST_CALL_OUTCOMES));
-        return SqsAsyncClient.builder()
-            .endpointOverride(URI.create(FLOCI.getEndpoint()))
-            .region(Region.of(REGION))
-            .credentialsProvider(StaticCredentialsProvider.create(
-                AwsBasicCredentials.create(FLOCI.getAccessKey(), FLOCI.getSecretKey())))
+        return asyncClientBuilder(FLOCI, REGION)
             .overrideConfiguration(c -> c.addExecutionInterceptor(sqsCallRecorder))
             .build();
     }

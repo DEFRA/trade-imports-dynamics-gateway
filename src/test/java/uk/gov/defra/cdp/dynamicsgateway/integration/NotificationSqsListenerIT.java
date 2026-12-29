@@ -6,6 +6,7 @@ import static uk.gov.defra.cdp.dynamicsgateway.metrics.ExternalCall.SERVICE_BUS_
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.SQS_RECEIVE_MESSAGE;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.availability;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.durationCount;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.syncClient;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ServiceBusFailures.nonTransientSendFailure;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ServiceBusFailures.transientSendFailure;
 
@@ -24,7 +25,6 @@ import com.azure.messaging.servicebus.ServiceBusSenderClient;
 import io.floci.testcontainers.FlociContainer;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
-import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -45,9 +45,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.testcontainers.utility.DockerImageName;
-import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
-import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.CreateQueueRequest;
 import software.amazon.awssdk.services.sqs.model.GetQueueAttributesRequest;
@@ -93,7 +90,7 @@ class NotificationSqsListenerIT extends IntegrationBase {
 
     @BeforeAll
     static void createQueues() {
-        try (SqsClient sqs = localSqsClient()) {
+        try (SqsClient sqs = syncClient(FLOCI, AWS_REGION)) {
             dlqUrl = createFifoQueue(sqs, DLQ_NAME_SQS, Map.of());
             String dlqArn = queueArn(sqs, dlqUrl);
             queueUrl = createFifoQueue(sqs, QUEUE_NAME_SQS, Map.of(
@@ -509,7 +506,7 @@ class NotificationSqsListenerIT extends IntegrationBase {
     }
 
     private int totalMessagesInQueue(String url) {
-        try (SqsClient sqs = localSqsClient()) {
+        try (SqsClient sqs = syncClient(FLOCI, AWS_REGION)) {
             var attributes = sqs.getQueueAttributes(GetQueueAttributesRequest.builder()
                     .queueUrl(url)
                     .attributeNames(
@@ -525,7 +522,7 @@ class NotificationSqsListenerIT extends IntegrationBase {
     }
 
     private Optional<String> receiveOneFromDlq() {
-        try (SqsClient sqs = localSqsClient()) {
+        try (SqsClient sqs = syncClient(FLOCI, AWS_REGION)) {
             return sqs.receiveMessage(ReceiveMessageRequest.builder()
                     .queueUrl(dlqUrl)
                     .maxNumberOfMessages(1)
@@ -538,7 +535,7 @@ class NotificationSqsListenerIT extends IntegrationBase {
     }
 
     private void purgeQueue(String url) {
-        try (SqsClient sqs = localSqsClient()) {
+        try (SqsClient sqs = syncClient(FLOCI, AWS_REGION)) {
             sqs.purgeQueue(PurgeQueueRequest.builder().queueUrl(url).build());
         } catch (Exception e) {
             log.debug("Queue purge skipped or incomplete before test: {}", e.getMessage());
@@ -571,7 +568,7 @@ class NotificationSqsListenerIT extends IntegrationBase {
     }
 
     private String sendToSqs(String body, String messageGroupId, String deduplicationId) {
-        try (SqsClient sqs = localSqsClient()) {
+        try (SqsClient sqs = syncClient(FLOCI, AWS_REGION)) {
             return sqs.sendMessage(SendMessageRequest.builder()
                 .queueUrl(queueUrl)
                 .messageBody(body)
@@ -584,14 +581,5 @@ class NotificationSqsListenerIT extends IntegrationBase {
 
     private Optional<ServiceBusReceivedMessage> tryReceiveFromAsb() {
         return consumeFromNextAsbSession(1, ASB_POLL_TIMEOUT).stream().findFirst();
-    }
-
-    private static SqsClient localSqsClient() {
-        return SqsClient.builder()
-            .endpointOverride(URI.create(FLOCI.getEndpoint()))
-            .region(Region.of(AWS_REGION))
-            .credentialsProvider(StaticCredentialsProvider.create(
-                AwsBasicCredentials.create(FLOCI.getAccessKey(), FLOCI.getSecretKey())))
-            .build();
     }
 }
