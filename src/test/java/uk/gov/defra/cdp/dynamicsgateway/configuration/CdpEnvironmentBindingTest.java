@@ -5,10 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.azure.core.amqp.AmqpTransportType;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.context.properties.bind.validation.BindValidationException;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.validation.FieldError;
 
 class CdpEnvironmentBindingTest {
 
@@ -59,11 +61,18 @@ class CdpEnvironmentBindingTest {
     }
 
     @Test
-    void defaultProfile_withNoQueueVariables_failsToStart() {
+    void defaultProfile_withNoQueueVariables_refusesToBindTheQueueUrlDlqUrlAndDlqArn() {
         new ApplicationContextRunner()
             .withInitializer(new ConfigDataApplicationContextInitializer())
             .withUserConfiguration(CdpBoundConfiguration.class)
             .withPropertyValues("AZURE_SERVICE_BUS_CONNECTION_STRING=" + CONNECTION_STRING)
-            .run(context -> assertThat(context).hasFailed());
+            .run(context -> assertThat(context.getStartupFailure())
+                .rootCause()
+                .isInstanceOfSatisfying(BindValidationException.class, refusal -> {
+                    assertThat(refusal.getValidationErrors().getName()).hasToString("aws.sqs.notification");
+                    assertThat(refusal.getValidationErrors().getAllErrors())
+                        .map(error -> ((FieldError) error).getField())
+                        .containsExactlyInAnyOrder("queueUrl", "dlqUrl", "dlqArn");
+                }));
     }
 }
