@@ -118,15 +118,13 @@
     </dependency>
     <dependency>
       <groupId>software.amazon.awssdk</groupId>
-      <artifactId>s3</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>software.amazon.awssdk</groupId>
       <artifactId>sqs</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>software.amazon.awssdk</groupId>
-      <artifactId>apache5-client</artifactId>
+      <exclusions>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>apache5-client</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
     <dependency>
       <groupId>software.amazon.awssdk</groupId>
@@ -173,6 +171,11 @@
       <version>2.18.1</version>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>url-connection-client</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -186,7 +189,7 @@
         <artifactId>maven-enforcer-plugin</artifactId>
         <executions>
           <execution>
-            <id>http-client-convergence</id>
+            <id>aws-http-clients</id>
             <goals>
               <goal>enforce</goal>
             </goals>
@@ -194,11 +197,18 @@
               <rules>
                 <dependencyConvergence>
                   <includes>
-                    <include>org.apache.httpcomponents.client5:*</include>
-                    <include>org.apache.httpcomponents.core5:*</include>
                     <include>software.amazon.awssdk:*</include>
                   </includes>
                 </dependencyConvergence>
+                <bannedDependencies>
+                  <excludes>
+                    <exclude>org.apache.httpcomponents.client5:*:*:*:compile</exclude>
+                    <exclude>org.apache.httpcomponents.client5:*:*:*:runtime</exclude>
+                    <exclude>org.apache.httpcomponents.core5:*:*:*:compile</exclude>
+                    <exclude>org.apache.httpcomponents.core5:*:*:*:runtime</exclude>
+                  </excludes>
+                  <message>The AWS SDK clients here run on Netty only. See "AWS SDK HTTP clients" in docs/notification-pipeline.md before adding Apache HttpClient 5 to the jar.</message>
+                </bannedDependencies>
               </rules>
             </configuration>
           </execution>
