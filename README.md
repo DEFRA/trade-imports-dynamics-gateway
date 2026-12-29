@@ -157,7 +157,7 @@ Run the full build including integration tests:
 ./mvnw verify
 ```
 
-Integration tests use [Testcontainers](https://testcontainers.com/) to spin up a real Azure Service Bus emulator (backed by SQL Server) and Floci (SQS) to verify end-to-end message delivery across both ingress paths. Docker must be running.
+Integration tests use [Testcontainers](https://testcontainers.com/) to spin up a real Azure Service Bus emulator (backed by SQL Server) and Floci (SQS) to verify end-to-end message delivery across both ingress paths. Docker must be running. [docs/build.md](docs/build.md) explains the toolchain, the dependency checks and where each test container image is pinned.
 
 Floci scopes SQS queues per region, so the integration tests' SQS client and the Floci container must sign for the same region as the application under test: `eu-west-2`, the application's default.
 
