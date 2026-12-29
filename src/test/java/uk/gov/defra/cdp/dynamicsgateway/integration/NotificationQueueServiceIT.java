@@ -2,9 +2,10 @@ package uk.gov.defra.cdp.dynamicsgateway.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.asyncClientBuilder;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.syncClient;
 
 import io.floci.testcontainers.FlociContainer;
-import java.net.URI;
 import java.time.Duration;
 import java.util.EnumMap;
 import java.util.Map;
@@ -14,9 +15,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.utility.DockerImageName;
-import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
-import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.CreateQueueRequest;
@@ -58,8 +56,8 @@ class NotificationQueueServiceIT {
 
     @BeforeAll
     static void createQueue() {
-        asyncSqsClient = buildAsyncSqsClient();
-        try (SqsClient sqs = localSqsClient()) {
+        asyncSqsClient = asyncClientBuilder(FLOCI, REGION).build();
+        try (SqsClient sqs = syncClient(FLOCI, REGION)) {
             sourceUrl = createFifoQueue(sqs, SOURCE_QUEUE);
         }
     }
@@ -112,7 +110,7 @@ class NotificationQueueServiceIT {
     }
 
     private void receiveWithoutDeleting(String url) {
-        try (SqsClient sqs = localSqsClient()) {
+        try (SqsClient sqs = syncClient(FLOCI, REGION)) {
             sqs.receiveMessage(ReceiveMessageRequest.builder()
                 .queueUrl(url)
                 .maxNumberOfMessages(1)
@@ -123,7 +121,7 @@ class NotificationQueueServiceIT {
     }
 
     private void send(String body, String group, String dedupId) {
-        try (SqsClient sqs = localSqsClient()) {
+        try (SqsClient sqs = syncClient(FLOCI, REGION)) {
             sqs.sendMessage(SendMessageRequest.builder()
                 .queueUrl(sourceUrl)
                 .messageBody(body)
@@ -134,7 +132,7 @@ class NotificationQueueServiceIT {
     }
 
     private int totalInQueue(String queueUrl) {
-        try (SqsClient sqs = localSqsClient()) {
+        try (SqsClient sqs = syncClient(FLOCI, REGION)) {
             var attributes = sqs.getQueueAttributes(GetQueueAttributesRequest.builder()
                     .queueUrl(queueUrl)
                     .attributeNames(
@@ -148,7 +146,7 @@ class NotificationQueueServiceIT {
     }
 
     private void purge(String queueUrl) {
-        try (SqsClient sqs = localSqsClient()) {
+        try (SqsClient sqs = syncClient(FLOCI, REGION)) {
             sqs.purgeQueue(PurgeQueueRequest.builder().queueUrl(queueUrl).build());
         } catch (Exception e) {
             log.debug("Queue purge skipped: {}", e.getMessage());
@@ -164,23 +162,5 @@ class NotificationQueueServiceIT {
             .attributes(attributes)
             .build());
         return sqs.getQueueUrl(GetQueueUrlRequest.builder().queueName(name).build()).queueUrl();
-    }
-
-    private static SqsClient localSqsClient() {
-        return SqsClient.builder()
-            .endpointOverride(URI.create(FLOCI.getEndpoint()))
-            .region(Region.of(REGION))
-            .credentialsProvider(StaticCredentialsProvider.create(
-                AwsBasicCredentials.create(FLOCI.getAccessKey(), FLOCI.getSecretKey())))
-            .build();
-    }
-
-    private static SqsAsyncClient buildAsyncSqsClient() {
-        return SqsAsyncClient.builder()
-            .endpointOverride(URI.create(FLOCI.getEndpoint()))
-            .region(Region.of(REGION))
-            .credentialsProvider(StaticCredentialsProvider.create(
-                AwsBasicCredentials.create(FLOCI.getAccessKey(), FLOCI.getSecretKey())))
-            .build();
     }
 }

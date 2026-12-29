@@ -2,6 +2,7 @@ package uk.gov.defra.cdp.dynamicsgateway.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.syncClient;
 
 import com.azure.messaging.servicebus.ServiceBusSenderClient;
 import io.floci.testcontainers.FlociContainer;
@@ -10,7 +11,6 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.net.ProxySelector;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -33,9 +33,6 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.utility.DockerImageName;
-import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
-import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.GetQueueAttributesResponse;
@@ -129,12 +126,7 @@ class SqsThroughCdpProxyIT extends IntegrationBase {
     }
 
     private static String createQueue() {
-        try (SqsClient sqs = SqsClient.builder()
-                .endpointOverride(URI.create(FLOCI.getEndpoint()))
-                .credentialsProvider(StaticCredentialsProvider.create(
-                    AwsBasicCredentials.create(FLOCI.getAccessKey(), FLOCI.getSecretKey())))
-                .region(Region.of(AWS_REGION))
-                .build()) {
+        try (SqsClient sqs = syncClient(FLOCI, AWS_REGION)) {
             return sqs.createQueue(queue -> queue
                     .queueName(QUEUE_NAME)
                     .attributes(Map.of(QueueAttributeName.FIFO_QUEUE, "true")))
