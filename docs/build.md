@@ -1,5 +1,7 @@
 # Build
 
+- Surefire and Failsafe both run tests with `@{argLine} -javaagent:${org.mockito:mockito-core:jar}`. The `@{argLine}` late-binds JaCoCo's `-javaagent`, which `prepare-agent` sets after the plugin configuration is read. The `dependency-paths` execution of `dependency:properties` sets the Mockito jar's path, so Mockito loads as an agent at start-up instead of attaching itself, which a future JDK will refuse. JaCoCo's `report` runs at `verify`, so its coverage includes the integration tests.
+
 ## Dependencies
 
 - `dependency:analyze-only` (execution `declared-dependencies`) runs before the tests and fails the build on a declared dependency nothing uses, or a used one the pom does not declare. A starter is an empty jar that only brings other libraries in, so the check always reports it unused: each starter the service runs on is listed by name in the ignore list, with springdoc's starter, which brings code in at run time. `mssql-jdbc` is listed too: no test imports it, but Testcontainers loads it by name to check SQL Server is up before the Service Bus emulator starts. A starter added to the pom fails the build until it is listed too. The libraries those starters and the declared AWS and Azure clients bring are ignored when used undeclared. A new library goes in the pom, and only goes in an ignore list when the same holds for it. It skips when `maven.test.skip` is set, because test-scope dependencies would then look unused.
