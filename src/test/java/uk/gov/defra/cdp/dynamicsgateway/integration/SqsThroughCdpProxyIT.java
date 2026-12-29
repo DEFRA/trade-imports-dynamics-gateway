@@ -32,11 +32,11 @@ import org.testcontainers.containers.Network;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.lifecycle.Startables;
-import org.testcontainers.utility.DockerImageName;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.GetQueueAttributesResponse;
 import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
+import uk.gov.defra.cdp.dynamicsgateway.testsupport.ContainerImages;
 
 @DirtiesContext
 class SqsThroughCdpProxyIT extends IntegrationBase {
@@ -56,7 +56,7 @@ class SqsThroughCdpProxyIT extends IntegrationBase {
 
     @SuppressWarnings("resource")
     private static final FlociContainer FLOCI = new FlociContainer(
-        DockerImageName.parse("floci/floci:latest"))
+        ContainerImages.named("floci"))
         .withRegion(AWS_REGION)
         .withTlsConfig(tls -> tls.enabled(true).selfSigned(true).awsHttpsPort(HTTPS_PORT))
         .withNetwork(NETWORK)
@@ -64,7 +64,7 @@ class SqsThroughCdpProxyIT extends IntegrationBase {
 
     @SuppressWarnings("resource")
     private static final GenericContainer<?> SQUID = new GenericContainer<>(
-        DockerImageName.parse("ubuntu/squid:latest"))
+        ContainerImages.named("squid"))
         .withNetwork(NETWORK)
         .withExposedPorts(SQUID_PORT)
         .withCopyToContainer(Transferable.of("""

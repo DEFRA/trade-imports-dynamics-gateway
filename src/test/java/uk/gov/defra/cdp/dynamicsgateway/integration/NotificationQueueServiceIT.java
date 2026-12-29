@@ -14,7 +14,6 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.utility.DockerImageName;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.CreateQueueRequest;
@@ -27,6 +26,7 @@ import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
 import uk.gov.defra.cdp.dynamicsgateway.configuration.NotificationSqsConfig;
 import uk.gov.defra.cdp.dynamicsgateway.notification.NotificationQueueDepth;
 import uk.gov.defra.cdp.dynamicsgateway.notification.NotificationQueueService;
+import uk.gov.defra.cdp.dynamicsgateway.testsupport.ContainerImages;
 
 /**
  * Exercises {@link NotificationQueueService} against a real SQS (Floci) so the visible and in-flight
@@ -42,7 +42,7 @@ class NotificationQueueServiceIT {
     private static final int IN_FLIGHT_VISIBILITY_TIMEOUT_SECONDS = 60;
 
     private static final FlociContainer FLOCI = new FlociContainer(
-        DockerImageName.parse("floci/floci:latest"))
+        ContainerImages.named("floci"))
         .withRegion(REGION);
 
     private static String sourceUrl;

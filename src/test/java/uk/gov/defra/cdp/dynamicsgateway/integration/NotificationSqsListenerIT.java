@@ -44,7 +44,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.testcontainers.utility.DockerImageName;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.CreateQueueRequest;
 import software.amazon.awssdk.services.sqs.model.GetQueueAttributesRequest;
@@ -56,6 +55,7 @@ import software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest;
 import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.Dependency;
 import uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedConsole;
+import uk.gov.defra.cdp.dynamicsgateway.testsupport.ContainerImages;
 
 @Slf4j
 class NotificationSqsListenerIT extends IntegrationBase {
@@ -78,7 +78,7 @@ class NotificationSqsListenerIT extends IntegrationBase {
         new SchemaStream("0.4.0", "-v4"));
 
     private static final FlociContainer FLOCI = new FlociContainer(
-        DockerImageName.parse("floci/floci:latest"))
+        ContainerImages.named("floci"))
         .withRegion(AWS_REGION);
 
     private static String queueUrl;

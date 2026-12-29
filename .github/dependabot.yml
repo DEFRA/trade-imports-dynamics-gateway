@@ -171,7 +171,9 @@ updates:
 
   # Update the images Dockerfiles are built from
   - package-ecosystem: docker
-    directory: /
+    directories:
+      - '/'
+      - '/src/test/resources/containers'
     open-pull-requests-limit: 10
 
     # Wait 7 days after a release before proposing it, so a broken release is

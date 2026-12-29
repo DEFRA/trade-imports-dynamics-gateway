@@ -20,7 +20,6 @@ import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.utility.DockerImageName;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
@@ -32,6 +31,7 @@ import uk.gov.defra.cdp.dynamicsgateway.metrics.QueueDepthMetrics;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.SqsCallRecorder;
 import uk.gov.defra.cdp.dynamicsgateway.notification.DlqService;
 import uk.gov.defra.cdp.dynamicsgateway.notification.NotificationQueueService;
+import uk.gov.defra.cdp.dynamicsgateway.testsupport.ContainerImages;
 
 class SqsMetricsIT {
 
@@ -40,7 +40,7 @@ class SqsMetricsIT {
     private static final String GROUP = "Imports.Notification.GBN-AG.GBN-AG-26-001";
 
     private static final FlociContainer FLOCI = new FlociContainer(
-        DockerImageName.parse("floci/floci:latest"))
+        ContainerImages.named("floci"))
         .withRegion(REGION);
 
     private static final MeterRegistry METER_REGISTRY = new SimpleMeterRegistry();

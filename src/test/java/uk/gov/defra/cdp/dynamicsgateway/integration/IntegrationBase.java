@@ -29,10 +29,10 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.azure.ServiceBusEmulatorContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.mssqlserver.MSSQLServerContainer;
 import org.testcontainers.utility.MountableFile;
 import uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedConsole;
+import uk.gov.defra.cdp.dynamicsgateway.testsupport.ContainerImages;
 
 @Slf4j
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -44,7 +44,7 @@ public abstract class IntegrationBase {
     private static final Network NETWORK = Network.newNetwork();
 
     private static final MSSQLServerContainer MSSQL_CONTAINER =
-        new MSSQLServerContainer(DockerImageName.parse("mcr.microsoft.com/mssql/server:2022-CU14-ubuntu-22.04"))
+        new MSSQLServerContainer(ContainerImages.named("mssql-server"))
             .acceptLicense()
             .withNetwork(NETWORK)
             .withNetworkAliases("sqledge")
@@ -52,7 +52,7 @@ public abstract class IntegrationBase {
 
     static final ServiceBusEmulatorContainer SERVICE_BUS_CONTAINER =
         new ServiceBusEmulatorContainer(
-            DockerImageName.parse("mcr.microsoft.com/azure-messaging/servicebus-emulator:1.1.2"))
+            ContainerImages.named("servicebus-emulator"))
             .acceptLicense()
             .withNetwork(NETWORK)
             .withMsSqlServerContainer(MSSQL_CONTAINER)
