@@ -38,6 +38,12 @@ Why the SQS-to-ASB pipeline behaves as it does. The README covers configuration 
 - `AwsConfig` always builds the SQS client itself, so it can set its retry mode and timeout, add the call recorder and, when an override is set, the endpoint override, which Spring Cloud AWS applies only through its own properties.
 - The listener's `maxMessagesPerPoll` equals its `maxConcurrentMessages`, because Spring Cloud AWS requires the poll batch to be no larger than the concurrency ceiling, and fetching more messages than can be processed at once gains nothing.
 
+## Queue configuration
+
+- The default profile, the one CDP runs, takes the source queue URL, the DLQ URL and the DLQ ARN whole from `NOTIFICATION_SQS_FIFO_QUEUE_URL`, `NOTIFICATION_SQS_DLQ_URL` and `NOTIFICATION_SQS_DLQ_ARN`, with nothing appended, so the value in cdp-app-config is the queue the service uses. With none set, `NotificationSqsConfig` refuses to start.
+- `CdpEnvironmentBindingTest` loads `application.yml` with no profile and only the variables CDP sets, and checks each value arrives whole. The integration tests and the workspace stack run other profiles, so this test is the only one that reads the default profile's queue settings.
+- The `local` profile reads the source queue from `NOTIFICATION_SQS_QUEUE_URL`, which the workspace stack sets to the full URL.
+
 ## AWS SDK HTTP clients
 
 - The gateway calls AWS only through the async `SqsAsyncClient`, and `AwsConfig` sets Netty (`netty-nio-client`) as its HTTP client rather than leaving the SDK to pick one from the classpath.

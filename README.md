@@ -40,8 +40,9 @@ The service connects to Azure Service Bus using a SAS send-only connection strin
 | Variable | Description |
 |---|---|
 | `AZURE_SERVICE_BUS_CONNECTION_STRING` | SAS connection string including `EntityPath` — e.g. `Endpoint=sb://...;SharedAccessKeyName=...;SharedAccessKey=...;EntityPath=<queue>` |
-| `NOTIFICATION_SQS_QUEUE_URL` | Base SQS queue URL, **without** a `.fifo`/`-deadletter.fifo` suffix — the app appends `.fifo` for the source queue and `-deadletter.fifo` for the DLQ (used by the [DLQ API](#dlq-api)), since both are the same base queue name with a different suffix |
-| `NOTIFICATION_SQS_ARN` | Base SQS queue ARN, same base name/suffix convention as `NOTIFICATION_SQS_QUEUE_URL` — the app appends `-deadletter.fifo` for the DLQ's ARN, needed by `replay-all`'s `StartMessageMoveTask` (which takes an ARN, not a URL) |
+| `NOTIFICATION_SQS_FIFO_QUEUE_URL` | The source queue's full URL, `.fifo` included |
+| `NOTIFICATION_SQS_DLQ_URL` | The dead-letter queue's full URL, used by the [DLQ API](#dlq-api) |
+| `NOTIFICATION_SQS_DLQ_ARN` | The dead-letter queue's full ARN, needed by `replay-all`'s `StartMessageMoveTask`, which takes an ARN, not a URL |
 | `AWS_REGION` | AWS region (default: `eu-west-2`) |
 | `APP_AWS_ENDPOINT_OVERRIDE` | Floci endpoint for local development (leave unset in deployed environments) |
 | `SQS_WAIT_TIME_SECONDS` | SQS long-poll wait time (default: `10`, awspring's own default) |
@@ -94,7 +95,7 @@ Each message is assigned a UUID message id, logged on success as `asbMessageId` 
 
 ### DLQ API
 
-A REST API over the notification dead-letter queue (derived from `NOTIFICATION_SQS_QUEUE_URL`, see
+A REST API over the notification dead-letter queue (`NOTIFICATION_SQS_DLQ_URL`, see
 above) for operators. JSON is snake_case.
 
 | Method & path | Purpose |
