@@ -25,7 +25,7 @@ class AzureServiceBusClientConfigTest {
     @Test
     void serviceBusSenderClient_shouldApplyProxyOptions_whenProxyUrlIsConfigured() {
         // Given
-        CdpConfig cdpConfig = new CdpConfig(null, null, null, null, "http://localhost:3128");
+        ProxyConfig proxyConfig = new ProxyConfig("http://localhost:3128");
 
         try (var mocked = Mockito.mockConstruction(ServiceBusClientBuilder.class, (mock, ctx) -> {
             lenient().when(mock.transportType(any())).thenReturn(mock);
@@ -37,7 +37,7 @@ class AzureServiceBusClientConfigTest {
         })) {
             // When
             AzureServiceBusClientConfig config = new AzureServiceBusClientConfig();
-            ServiceBusSenderClient client = config.serviceBusSenderClient(asbConfig, cdpConfig);
+            ServiceBusSenderClient client = config.serviceBusSenderClient(asbConfig, proxyConfig);
 
             // Then
             assertThat(client).isNotNull();
@@ -49,7 +49,7 @@ class AzureServiceBusClientConfigTest {
     @Test
     void serviceBusSenderClient_shouldNotApplyProxyOptions_whenProxyUrlIsAbsent() {
         // Given
-        CdpConfig cdpConfig = new CdpConfig(null, null, null, null, null);
+        ProxyConfig proxyConfig = new ProxyConfig("");
 
         try (var mocked = Mockito.mockConstruction(ServiceBusClientBuilder.class, (mock, ctx) -> {
             lenient().when(mock.transportType(any())).thenReturn(mock);
@@ -60,7 +60,7 @@ class AzureServiceBusClientConfigTest {
         })) {
             // When
             AzureServiceBusClientConfig config = new AzureServiceBusClientConfig();
-            ServiceBusSenderClient client = config.serviceBusSenderClient(asbConfig, cdpConfig);
+            ServiceBusSenderClient client = config.serviceBusSenderClient(asbConfig, proxyConfig);
 
             // Then
             assertThat(client).isNotNull();

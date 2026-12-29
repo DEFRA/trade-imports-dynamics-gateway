@@ -15,7 +15,7 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.images.builder.Transferable;
 import uk.gov.defra.cdp.dynamicsgateway.configuration.AzureServiceBusClientConfig;
 import uk.gov.defra.cdp.dynamicsgateway.configuration.AzureServiceBusConfig;
-import uk.gov.defra.cdp.dynamicsgateway.configuration.CdpConfig;
+import uk.gov.defra.cdp.dynamicsgateway.configuration.ProxyConfig;
 import uk.gov.defra.cdp.dynamicsgateway.testsupport.ContainerImages;
 
 class ServiceBusThroughCdpProxyIT {
@@ -46,7 +46,7 @@ class ServiceBusThroughCdpProxyIT {
         String proxyUrl = "http://%s:%d".formatted(SQUID.getHost(), SQUID.getMappedPort(SQUID_PORT));
         ServiceBusSenderClient sender = new AzureServiceBusClientConfig().serviceBusSenderClient(
             new AzureServiceBusConfig(CONNECTION_STRING, AmqpTransportType.AMQP_WEB_SOCKETS),
-            new CdpConfig(null, null, null, null, proxyUrl));
+            new ProxyConfig(proxyUrl));
 
         CompletableFuture<Void> send =
             CompletableFuture.runAsync(() -> sender.sendMessage(new ServiceBusMessage("{}")));

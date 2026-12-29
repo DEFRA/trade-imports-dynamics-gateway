@@ -10,7 +10,9 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.net.Proxy;
 import java.net.ProxySelector;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -47,8 +49,6 @@ class SqsThroughCdpProxyIT extends IntegrationBase {
     private static final int SQUID_PORT = 3128;
     private static final String QUEUE_NAME = "trade_imports_animals_eu_notifications_gateway.fifo";
     private static final char[] TRUST_STORE_PASSWORD = "changeit".toCharArray();
-    private static final List<String> JVM_PROXY_PROPERTIES =
-        List.of("http.proxyHost", "http.proxyPort", "https.proxyHost", "https.proxyPort");
     private static final List<String> JVM_TRUST_STORE_PROPERTIES = List.of(
         "javax.net.ssl.trustStore", "javax.net.ssl.trustStorePassword", "javax.net.ssl.trustStoreType");
 
@@ -75,8 +75,6 @@ class SqsThroughCdpProxyIT extends IntegrationBase {
             """), "/etc/squid/squid.conf")
         .waitingFor(Wait.forLogMessage(".*Accepting HTTP Socket connections.*", 1));
 
-    private static final ProxySelector JVM_DEFAULT_PROXY_SELECTOR = ProxySelector.getDefault();
-
     private static final String QUEUE_URL;
 
     static {
@@ -91,15 +89,13 @@ class SqsThroughCdpProxyIT extends IntegrationBase {
         registry.add("app.aws.endpoint-override", () -> "https://" + FLOCI_TLS_HOST);
         registry.add("app.aws.access-key-id", FLOCI::getAccessKey);
         registry.add("app.aws.secret-access-key", FLOCI::getSecretKey);
-        registry.add("cdp.proxyUrl",
+        registry.add("HTTP_PROXY",
             () -> "http://%s:%d".formatted(SQUID.getHost(), SQUID.getMappedPort(SQUID_PORT)));
     }
 
     @AfterAll
-    static void restoreJvmNetworking() {
-        JVM_PROXY_PROPERTIES.forEach(System::clearProperty);
+    static void restoreJvmTrustStore() {
         JVM_TRUST_STORE_PROPERTIES.forEach(System::clearProperty);
-        ProxySelector.setDefault(JVM_DEFAULT_PROXY_SELECTOR);
     }
 
     @MockitoBean
@@ -107,6 +103,14 @@ class SqsThroughCdpProxyIT extends IntegrationBase {
 
     @Autowired
     private SqsAsyncClient sqsAsyncClient;
+
+    @Test
+    void startup_withHttpProxySet_leavesTheJvmWideProxySettingsUnset() {
+        assertThat(List.of("http.proxyHost", "http.proxyPort", "https.proxyHost", "https.proxyPort"))
+            .allSatisfy(property -> assertThat(System.getProperty(property)).as(property).isNull());
+        assertThat(ProxySelector.getDefault().select(URI.create("https://" + FLOCI_TLS_HOST)))
+            .containsExactly(Proxy.NO_PROXY);
+    }
 
     @Test
     void getQueueAttributes_shouldReturnTheQueueArn_whenSqsIsReachedOverHttpsThroughTheProxy() {

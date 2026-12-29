@@ -52,7 +52,7 @@ There is no in-process retry: a transient ASB publish failure propagates on the 
 
 The service validates the ASB connection string at startup and will refuse to start if it is missing or blank. The target queue is taken from the `EntityPath` component of the connection string.
 
-A malformed `HTTP_PROXY` is logged with its user info replaced by `***`. The parse failure is logged through `ExceptionWithoutInput`, which names the exception class and keeps its frames but not its message, because the message repeats the URL, credentials included.
+The service refuses to start when `HTTP_PROXY` is set but is not `http://host:port`. The startup failure names the URL with its user info replaced by `***`, and carries the parse failure as an `ExceptionWithoutInput`, which names the exception class and keeps its frames but not its message, because the message repeats the URL, credentials included.
 
 The `local` Spring profile (`application-local.yml`) provides placeholder defaults so the service can start without real Azure or AWS credentials during local development.
 
