@@ -57,7 +57,6 @@ Why the SQS-to-ASB pipeline behaves as it does. The README covers configuration 
 
 - `AzureServiceBusClientConfig` builds the sender by hand rather than through spring-cloud-azure autoconfiguration: SAS is the agreed authentication for PIMS, and keeping the client's construction in one place keeps it swappable, for example to Managed Identity.
 - The proxy options name `ProxyAuthenticationType.NONE` explicitly. The CDP proxy asks for no credentials, and leaving the type unset sends the AMQP client down its system-default proxy path, which mishandles proxy challenges.
-
 - On CDP the sender uses `AMQP_WEB_SOCKETS`, so it reaches the namespace on port 443 through the CDP proxy. The emulator cannot do websockets, so the stack and the integration tests that send messages use plain `AMQP` with no proxy.
 - `ServiceBusThroughCdpProxyIT` builds the sender the application builds, with websockets and the proxy options taken from `HTTP_PROXY`, points it at a namespace through a Squid proxy, and checks Squid saw a `CONNECT` to the namespace on port 443. The namespace does not exist, so the send itself fails; the test proves only the path to the proxy, which is the part no other test takes.
 
