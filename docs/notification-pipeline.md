@@ -40,8 +40,8 @@ Why the SQS-to-ASB pipeline behaves as it does. The README covers configuration 
 
 ## Queue configuration
 
-- The default profile, the one CDP runs, takes the source queue URL, the DLQ URL and the DLQ ARN whole from `NOTIFICATION_SQS_FIFO_QUEUE_URL`, `NOTIFICATION_SQS_DLQ_URL` and `NOTIFICATION_SQS_DLQ_ARN`, with nothing appended, so the value in cdp-app-config is the queue the service uses. With none set, `NotificationSqsConfig` refuses to start.
-- `CdpEnvironmentBindingTest` loads `application.yml` with no profile and only the variables CDP sets, and checks each value arrives whole. The integration tests and the workspace stack run other profiles, so this test is the only one that reads the default profile's queue settings.
+- The default profile, the one CDP runs, builds the queue addresses from the two variables cdp-app-config sets, which name the queue without its suffix: the source queue URL is `NOTIFICATION_SQS_QUEUE_URL` with `.fifo` appended, the DLQ URL is the same with `-deadletter.fifo`, and the DLQ ARN is `NOTIFICATION_SQS_ARN` with `-deadletter.fifo`.
+- The integration tests and the workspace stack run other profiles, which set their own queue addresses, so only `CdpEnvironmentBindingTest` and `DefaultProfileIT` read the default profile's queue settings. `CdpEnvironmentBindingTest` binds the values cdp-app-config holds for dev and checks the three addresses it builds. `DefaultProfileIT` boots the service on those variable names against Floci and checks the listener starts on the `.fifo` queue.
 
 ## AWS SDK HTTP clients
 
