@@ -3,7 +3,7 @@
 # and <java.version> in pom.xml.
 # Dependabot moves the tag here, the only image line it reads in this file.
 ################################################################################
-FROM amazoncorretto:25.0.5-alpine3.24 AS corretto
+FROM amazoncorretto:27.0.1-alpine3.24 AS corretto
 
 ################################################################################
 # Stage 1: Build
