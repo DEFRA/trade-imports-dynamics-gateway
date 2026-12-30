@@ -31,6 +31,8 @@
     <logback-ecs-encoder.version>1.8.0</logback-ecs-encoder.version>
     <aws-embedded-metrics.version>4.2.0</aws-embedded-metrics.version>
     <testcontainers.version>2.0.5</testcontainers.version>
+    <tomcat.version>10.1.63</tomcat.version>
+    <netty.version>4.1.142.Final</netty.version>
     <jacoco.version>0.8.16</jacoco.version>
     <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
     <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
@@ -40,6 +42,18 @@
 
   <dependencyManagement>
     <dependencies>
+      <dependency>
+        <groupId>org.apache.tomcat.embed</groupId>
+        <artifactId>tomcat-embed-core</artifactId>
+        <version>${tomcat.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.netty</groupId>
+        <artifactId>netty-bom</artifactId>
+        <version>${netty.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
       <!-- Keep the SDK BOM above spring-cloud-aws-dependencies, which imports an older SDK BOM: the first import wins. -->
       <dependency>
         <groupId>software.amazon.awssdk</groupId>
