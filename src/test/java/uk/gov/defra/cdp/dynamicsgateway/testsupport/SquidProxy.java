@@ -23,7 +23,7 @@ public final class SquidProxy {
                 cache deny all
                 access_log stdio:%s
                 """.formatted(PORT, ACCESS_LOG)), "/etc/squid/squid.conf")
-            .waitingFor(Wait.forLogMessage(".*Accepting HTTP Socket connections.*", 1));
+            .waitingFor(Wait.forListeningPort());
     }
 
     public static String url(GenericContainer<?> squid) {

@@ -52,22 +52,13 @@ public class ProxyConfig {
         return builder.build();
     }
 
-    /**
-     * The proxy for an Azure Service Bus client, with no proxy authentication, or empty for a direct
-     * connection. A proxy on {@code localhost} is reached on {@code 127.0.0.1}.
-     */
+    /** The proxy for an Azure Service Bus client, with no proxy authentication, or empty for a direct connection. */
     public Optional<ProxyOptions> serviceBusProxyOptions() {
         if (proxyAddress == null) {
             return Optional.empty();
         }
-        String host = LOCALHOST.equalsIgnoreCase(proxyAddress.getHostString())
-            ? IPV4_LOOPBACK
-            : proxyAddress.getHostString();
         return Optional.of(new ProxyOptions(
-            ProxyAuthenticationType.NONE,
-            new Proxy(Proxy.Type.HTTP, InetSocketAddress.createUnresolved(host, proxyAddress.getPort())),
-            null,
-            null));
+            ProxyAuthenticationType.NONE, new Proxy(Proxy.Type.HTTP, proxyAddress), null, null));
     }
 
     private static InetSocketAddress parse(String proxyUrl) {
@@ -81,7 +72,8 @@ public class ProxyConfig {
             throw unusable(proxyUrl, null);
         }
         try {
-            return InetSocketAddress.createUnresolved(proxyUri.getHost(), proxyUri.getPort());
+            String host = LOCALHOST.equalsIgnoreCase(proxyUri.getHost()) ? IPV4_LOOPBACK : proxyUri.getHost();
+            return InetSocketAddress.createUnresolved(host, proxyUri.getPort());
         } catch (IllegalArgumentException e) {
             throw unusable(proxyUrl, ExceptionWithoutInput.standingInFor(e));
         }

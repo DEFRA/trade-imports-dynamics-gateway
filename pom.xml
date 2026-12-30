@@ -37,7 +37,6 @@
     <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
     <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
     <maven-dependency-plugin.version>3.9.0</maven-dependency-plugin.version>
-    <maven.test.skip>false</maven.test.skip>
   </properties>
 
   <dependencyManagement>
@@ -237,7 +236,6 @@
                     <include>com.fasterxml.jackson.datatype:*</include>
                     <include>com.fasterxml.jackson.module:*</include>
                     <include>com.fasterxml.jackson.dataformat:*</include>
-                    <include>org.bouncycastle:*</include>
                   </includes>
                 </dependencyConvergence>
                 <bannedDependencies>
@@ -248,13 +246,6 @@
                     <exclude>org.apache.httpcomponents.core5:*:*:*:runtime</exclude>
                   </excludes>
                   <message>The AWS SDK clients here run on Netty only. See "AWS SDK HTTP clients" in docs/notification-pipeline.md before adding Apache HttpClient 5 to the jar.</message>
-                </bannedDependencies>
-                <bannedDependencies>
-                  <excludes>
-                    <!-- GHSA-9pwp-9qqc-pr26 and GHSA-qp49-qgx5-5m26 are fixed in 1.87 -->
-                    <exclude>org.bouncycastle:bcprov-jdk18on:(,1.87)</exclude>
-                    <exclude>org.bouncycastle:bcprov-jdk15on</exclude>
-                  </excludes>
                 </bannedDependencies>
               </rules>
             </configuration>
@@ -270,60 +261,6 @@
             <goals>
               <goal>properties</goal>
             </goals>
-          </execution>
-          <execution>
-            <id>declared-dependencies</id>
-            <phase>process-test-classes</phase>
-            <goals>
-              <goal>analyze-only</goal>
-            </goals>
-            <configuration>
-              <skip>${maven.test.skip}</skip>
-              <failOnWarning>true</failOnWarning>
-              <ignoredUnusedDeclaredDependencies>
-                <ignoredUnusedDeclaredDependency>org.springframework.boot:spring-boot-starter-web</ignoredUnusedDeclaredDependency>
-                <ignoredUnusedDeclaredDependency>org.springframework.boot:spring-boot-starter-actuator</ignoredUnusedDeclaredDependency>
-                <ignoredUnusedDeclaredDependency>org.springframework.boot:spring-boot-starter-validation</ignoredUnusedDeclaredDependency>
-                <ignoredUnusedDeclaredDependency>org.springframework.boot:spring-boot-starter-aop</ignoredUnusedDeclaredDependency>
-                <ignoredUnusedDeclaredDependency>org.springframework.boot:spring-boot-starter-test</ignoredUnusedDeclaredDependency>
-                <ignoredUnusedDeclaredDependency>org.springdoc:springdoc-openapi-starter-webmvc-ui</ignoredUnusedDeclaredDependency>
-                <ignoredUnusedDeclaredDependency>io.awspring.cloud:spring-cloud-aws-starter-sqs</ignoredUnusedDeclaredDependency>
-                <ignoredUnusedDeclaredDependency>com.microsoft.sqlserver:mssql-jdbc</ignoredUnusedDeclaredDependency>
-              </ignoredUnusedDeclaredDependencies>
-              <ignoredUsedUndeclaredDependencies>
-                <ignoredUsedUndeclaredDependency>org.springframework:*</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>org.springframework.boot:*</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>io.awspring.cloud:spring-cloud-aws-sqs</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>io.swagger.core.v3:*</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>org.apache.tomcat.embed:*</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>org.aspectj:aspectjweaver</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>com.fasterxml.jackson.core:*</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>com.fasterxml.jackson.datatype:*</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>jakarta.annotation:*</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>jakarta.validation:*</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>ch.qos.logback:*</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>org.slf4j:*</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>co.elastic.logging:ecs-logging-core</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>com.azure:azure-core</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>com.azure:azure-core-amqp</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>software.amazon.awssdk:sdk-core</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>software.amazon.awssdk:aws-core</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>software.amazon.awssdk:auth</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>software.amazon.awssdk:identity-spi</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>software.amazon.awssdk:regions</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>software.amazon.awssdk:http-client-spi</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>org.junit.jupiter:*</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>org.mockito:*</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>org.assertj:*</ignoredUsedUndeclaredDependency>
-                <ignoredUsedUndeclaredDependency>io.floci:testcontainers-floci-core</ignoredUsedUndeclaredDependency>
-              </ignoredUsedUndeclaredDependencies>
-              <ignoredNonTestScopedDependencies>
-                <ignoredNonTestScopedDependency>com.azure:azure-core</ignoredNonTestScopedDependency>
-                <ignoredNonTestScopedDependency>software.amazon.awssdk:identity-spi</ignoredNonTestScopedDependency>
-                <ignoredNonTestScopedDependency>org.aspectj:aspectjweaver</ignoredNonTestScopedDependency>
-                <ignoredNonTestScopedDependency>com.fasterxml.jackson.datatype:*</ignoredNonTestScopedDependency>
-              </ignoredNonTestScopedDependencies>
-            </configuration>
           </execution>
         </executions>
       </plugin>

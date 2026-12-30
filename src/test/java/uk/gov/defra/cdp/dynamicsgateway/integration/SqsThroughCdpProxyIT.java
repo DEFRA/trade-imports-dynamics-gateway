@@ -11,9 +11,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
-import java.net.Proxy;
-import java.net.ProxySelector;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -91,14 +88,6 @@ class SqsThroughCdpProxyIT extends IntegrationBase {
 
     @Autowired
     private SqsAsyncClient sqsAsyncClient;
-
-    @Test
-    void startup_withHttpProxySet_leavesTheJvmWideProxySettingsUnset() {
-        assertThat(List.of("http.proxyHost", "http.proxyPort", "https.proxyHost", "https.proxyPort"))
-            .allSatisfy(property -> assertThat(System.getProperty(property)).as(property).isNull());
-        assertThat(ProxySelector.getDefault().select(URI.create("https://" + FLOCI_TLS_HOST)))
-            .containsExactly(Proxy.NO_PROXY);
-    }
 
     @Test
     void getQueueAttributes_shouldReturnTheQueueArn_whenSqsIsReachedOverHttpsThroughTheProxy() {

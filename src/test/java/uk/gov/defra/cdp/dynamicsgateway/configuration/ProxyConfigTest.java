@@ -8,6 +8,7 @@ import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import com.azure.core.amqp.AmqpTransportType;
 import com.azure.core.amqp.ProxyAuthenticationType;
 import com.azure.core.amqp.ProxyOptions;
 import java.net.InetSocketAddress;
@@ -18,10 +19,24 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import software.amazon.awssdk.http.nio.netty.ProxyConfiguration;
 import uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput;
 
 class ProxyConfigTest {
+
+    private static final String CONNECTION_STRING =
+        "Endpoint=sb://pims.servicebus.windows.net/;SharedAccessKeyName=send;SharedAccessKey=c2VuZA==;EntityPath=events";
+
+    @Configuration
+    @EnableConfigurationProperties(AzureServiceBusConfig.class)
+    @Import(ProxyConfig.class)
+    static class DefaultProfileConfiguration {
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {
@@ -83,11 +98,28 @@ class ProxyConfigTest {
     }
 
     @Test
-    void serviceBusProxyOptions_localhostProxy_reachesItOnTheIpv4Loopback() {
-        ProxyOptions serviceBus = new ProxyConfig("http://localhost:3128").serviceBusProxyOptions().orElseThrow();
+    void proxyConfig_localhostProxy_routesAwsAndServiceBusClientsToTheIpv4Loopback() {
+        ProxyConfig proxyConfig = new ProxyConfig("http://localhost:3128");
 
-        assertThat(serviceBus.getProxyAddress())
+        assertThat(proxyConfig.awsProxyConfiguration().host()).isEqualTo("127.0.0.1");
+        assertThat(proxyConfig.serviceBusProxyOptions().orElseThrow().getProxyAddress())
             .isEqualTo(new Proxy(Proxy.Type.HTTP, InetSocketAddress.createUnresolved("127.0.0.1", 3128)));
+    }
+
+    @Test
+    void serviceBusProxyOptions_sendsToServiceBusOverWebSocketsThroughTheCdpProxyOnTheDefaultProfile() {
+        new ApplicationContextRunner()
+            .withInitializer(new ConfigDataApplicationContextInitializer())
+            .withUserConfiguration(DefaultProfileConfiguration.class)
+            .withPropertyValues(
+                "AZURE_SERVICE_BUS_CONNECTION_STRING=" + CONNECTION_STRING,
+                "HTTP_PROXY=http://localhost:3128")
+            .run(context -> {
+                AzureServiceBusConfig serviceBus = context.getBean(AzureServiceBusConfig.class);
+                assertThat(serviceBus.connectionString()).isEqualTo(CONNECTION_STRING);
+                assertThat(serviceBus.transportType()).isEqualTo(AmqpTransportType.AMQP_WEB_SOCKETS);
+                assertThat(context.getBean(ProxyConfig.class).serviceBusProxyOptions()).isPresent();
+            });
     }
 
     @ParameterizedTest
