@@ -1,5 +1,6 @@
 package uk.gov.defra.cdp.dynamicsgateway.testsupport;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import uk.gov.defra.cdp.dynamicsgateway.configuration.tls.CertificateLoader;
 
@@ -32,7 +33,10 @@ fA==
     private TestCertificates() {}
 
     public static CertificateLoader validCertificateLoader() {
-        byte[] encoded = Base64.getEncoder().encode(VALID_CERT_PEM.getBytes());
-        return new CertificateLoader(new String(encoded));
+        return new CertificateLoader(base64CertificatePem());
+    }
+
+    public static String base64CertificatePem() {
+        return Base64.getEncoder().encodeToString(VALID_CERT_PEM.getBytes(StandardCharsets.US_ASCII));
     }
 }

@@ -24,3 +24,11 @@
 - Floci runs the version the workspace stack pins in `docker/stack/infrastructure.compose.yml`, so the tests and the stack agree on AWS behaviour.
 - SQL Server, which backs the Service Bus emulator, runs `2022-CU28-GDR1-ubuntu-22.04`, the tag the workspace stack pins in `docker/stack/infrastructure.compose.yml`, so the tests and the stack run one SQL Server build.
 - Squid runs the release `latest` pointed at when it was pinned, `6.6-24.04_beta`, where `_beta` is Ubuntu's release channel, not a Squid beta. The `7.2-26.04` image does not log the line the tests wait for, so moving to it is a change to the test, not a tag bump.
+
+## Default profile test
+
+- `DefaultProfileIT` boots the service with no Spring profile, configured through the variable names CDP sets (`NOTIFICATION_SQS_FIFO_QUEUE_URL`, `NOTIFICATION_SQS_DLQ_URL`, `NOTIFICATION_SQS_DLQ_ARN`, `AZURE_SERVICE_BUS_CONNECTION_STRING`, `TRUSTSTORE_CDP_ROOT_CA`, `TRADE_IMPORTS_ANIMALS_ADMIN_SECRET` and `ENVIRONMENT`), so `application.yml` is what it reads, as on CDP. Every other integration test runs on the `integration-test` profile, which sets its own queue URLs and turns the Service Bus transport to plain AMQP.
+- Floci stands in for SQS, reached through `app.aws.endpoint-override` and its static credentials, because CDP reaches SQS with the task's IAM role and no variable. The test checks that the SQS listener starts on the queue `NOTIFICATION_SQS_FIFO_QUEUE_URL` names, which it resolves against SQS at start-up.
+- The service has no Mongo, so there is no Mongo TLS test. `HTTP_PROXY` is left unset: `SqsThroughCdpProxyIT` and `ServiceBusThroughCdpProxyIT` prove the proxy path. Nothing sends to Service Bus, so the CDP-shaped connection string is only bound, never connected to.
+- It sets `logging.config` to `logback-integration-test.xml`, as the `integration-test` profile does. Spring Boot configures Logback once for the whole test JVM, from whichever context starts first and until that context closes, so a context on another logging configuration changes the console format the other integration tests read.
+- It sets `AWS_EMF_ENVIRONMENT` to `Local`, the EMF environment `EmfMeterRegistryIT` writes to. The EMF library resolves its environment once per JVM and keeps it, so a context that left it to be detected would send every later test's metrics to an agent that is not there.
