@@ -1,28 +1,34 @@
 ################################################################################
+# Base image for every stage. Keep its major in step with .java-version
+# and <java.version> in pom.xml.
+# Dependabot moves the tag here, the only image line it reads in this file.
+################################################################################
+FROM amazoncorretto:25.0.5-alpine3.24 AS corretto
+
+################################################################################
 # Stage 1: Build
-# - Full JDK for compilation
+# - Full JDK for compilation, Maven from the wrapper
 # - Create executable JAR
 ################################################################################
-FROM amazoncorretto:25-alpine AS build
+FROM corretto AS build
 
 WORKDIR /build
 
-RUN apk add --no-cache maven
+COPY mvnw pom.xml ./
+COPY .mvn ./.mvn
 
-COPY pom.xml .
-
-RUN mvn dependency:go-offline -B
+RUN ./mvnw dependency:go-offline -B
 
 COPY src ./src
 COPY config ./config
 
-RUN mvn clean package -DskipTests -B
+RUN ./mvnw clean package -DskipTests -B
 
 ################################################################################
 # Stage 2: Development (run pre-built JAR)
 # - For local development with docker compose
 ################################################################################
-FROM amazoncorretto:25-alpine AS development
+FROM corretto AS development
 
 WORKDIR /app
 
@@ -41,17 +47,19 @@ ENTRYPOINT ["java", "-jar", "app.jar"]
 
 ################################################################################
 # Stage 3: Dev-run (Maven source mount)
-# - Maven present; no pre-built JAR
+# - Maven wrapper present; no pre-built JAR
 # - Mount src/ from host for live recompile via `docker compose restart`
 ################################################################################
-FROM amazoncorretto:25-alpine AS dev-run
+FROM corretto AS dev-run
 
 WORKDIR /app
 
-RUN apk add --no-cache maven curl bash
+RUN apk add --no-cache curl bash
 
-COPY pom.xml .
-RUN mvn dependency:go-offline -B
+# The build stage's Maven cache holds every dependency and the wrapper's Maven
+COPY --from=build /root/.m2 /root/.m2
+COPY mvnw pom.xml ./
+COPY .mvn ./.mvn
 
 COPY src ./src
 COPY config ./config
@@ -61,14 +69,14 @@ EXPOSE 8088
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=5 \
   CMD curl -f http://localhost:8088/health || exit 1
 
-CMD ["mvn", "spring-boot:run", "-Dspring-boot.run.profiles=local"]
+CMD ["./mvnw", "spring-boot:run", "-Dspring-boot.run.profiles=local"]
 
 ################################################################################
 # Stage 4: Production
 # - Minimal runtime image
 # - Meets all CDP platform requirements
 ################################################################################
-FROM amazoncorretto:25-alpine AS production
+FROM corretto AS production
 
 WORKDIR /app
 

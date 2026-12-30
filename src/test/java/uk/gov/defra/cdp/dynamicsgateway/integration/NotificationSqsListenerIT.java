@@ -6,6 +6,8 @@ import static uk.gov.defra.cdp.dynamicsgateway.metrics.ExternalCall.SERVICE_BUS_
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.SQS_RECEIVE_MESSAGE;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.availability;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.durationCount;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociQueues.createFifoQueue;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociQueues.queueArn;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.syncClient;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ServiceBusFailures.nonTransientSendFailure;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ServiceBusFailures.transientSendFailure;
@@ -27,7 +29,6 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,11 +45,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.testcontainers.utility.DockerImageName;
 import software.amazon.awssdk.services.sqs.SqsClient;
-import software.amazon.awssdk.services.sqs.model.CreateQueueRequest;
 import software.amazon.awssdk.services.sqs.model.GetQueueAttributesRequest;
-import software.amazon.awssdk.services.sqs.model.GetQueueUrlRequest;
 import software.amazon.awssdk.services.sqs.model.Message;
 import software.amazon.awssdk.services.sqs.model.PurgeQueueRequest;
 import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
@@ -56,6 +54,7 @@ import software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest;
 import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.Dependency;
 import uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedConsole;
+import uk.gov.defra.cdp.dynamicsgateway.testsupport.ContainerImages;
 
 @Slf4j
 class NotificationSqsListenerIT extends IntegrationBase {
@@ -78,7 +77,7 @@ class NotificationSqsListenerIT extends IntegrationBase {
         new SchemaStream("0.4.0", "-v4"));
 
     private static final FlociContainer FLOCI = new FlociContainer(
-        DockerImageName.parse("floci/floci:latest"))
+        ContainerImages.named("floci"))
         .withRegion(AWS_REGION);
 
     private static String queueUrl;
@@ -91,9 +90,11 @@ class NotificationSqsListenerIT extends IntegrationBase {
     @BeforeAll
     static void createQueues() {
         try (SqsClient sqs = syncClient(FLOCI, AWS_REGION)) {
-            dlqUrl = createFifoQueue(sqs, DLQ_NAME_SQS, Map.of());
+            dlqUrl = createFifoQueue(sqs, DLQ_NAME_SQS, Map.of(
+                QueueAttributeName.CONTENT_BASED_DEDUPLICATION, "true"));
             String dlqArn = queueArn(sqs, dlqUrl);
             queueUrl = createFifoQueue(sqs, QUEUE_NAME_SQS, Map.of(
+                QueueAttributeName.CONTENT_BASED_DEDUPLICATION, "true",
                 QueueAttributeName.REDRIVE_POLICY,
                 "{\"deadLetterTargetArn\":\"" + dlqArn + "\",\"maxReceiveCount\":\"" + MAX_RECEIVE_COUNT + "\"}",
                 QueueAttributeName.VISIBILITY_TIMEOUT, String.valueOf(VISIBILITY_TIMEOUT_SECONDS)));
@@ -540,27 +541,6 @@ class NotificationSqsListenerIT extends IntegrationBase {
         } catch (Exception e) {
             log.debug("Queue purge skipped or incomplete before test: {}", e.getMessage());
         }
-    }
-
-    private static String createFifoQueue(SqsClient sqs, String name, Map<QueueAttributeName, String> extraAttributes) {
-        Map<QueueAttributeName, String> attributes = new EnumMap<>(Map.of(
-            QueueAttributeName.FIFO_QUEUE, "true",
-            QueueAttributeName.CONTENT_BASED_DEDUPLICATION, "true"));
-        attributes.putAll(extraAttributes);
-        sqs.createQueue(CreateQueueRequest.builder()
-            .queueName(name)
-            .attributes(attributes)
-            .build());
-        return sqs.getQueueUrl(GetQueueUrlRequest.builder().queueName(name).build()).queueUrl();
-    }
-
-    private static String queueArn(SqsClient sqs, String queueUrl) {
-        return sqs.getQueueAttributes(GetQueueAttributesRequest.builder()
-                .queueUrl(queueUrl)
-                .attributeNames(QueueAttributeName.QUEUE_ARN)
-                .build())
-            .attributes()
-            .get(QueueAttributeName.QUEUE_ARN);
     }
 
     private void sendToSqs(String body, String messageGroupId) {

@@ -2,6 +2,7 @@ package uk.gov.defra.cdp.dynamicsgateway.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociQueues.createFifoQueue;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.syncClient;
 
 import com.azure.messaging.servicebus.ServiceBusSenderClient;
@@ -10,7 +11,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
-import java.net.ProxySelector;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,7 +19,6 @@ import java.security.KeyStore;
 import java.security.cert.CertificateFactory;
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,14 +28,13 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
-import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.lifecycle.Startables;
-import org.testcontainers.utility.DockerImageName;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.GetQueueAttributesResponse;
 import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
+import uk.gov.defra.cdp.dynamicsgateway.testsupport.ContainerImages;
+import uk.gov.defra.cdp.dynamicsgateway.testsupport.SquidProxy;
 
 @DirtiesContext
 class SqsThroughCdpProxyIT extends IntegrationBase {
@@ -44,11 +42,8 @@ class SqsThroughCdpProxyIT extends IntegrationBase {
     private static final String AWS_REGION = "eu-west-2";
     private static final String FLOCI_TLS_HOST = "localhost.floci.io";
     private static final int HTTPS_PORT = 443;
-    private static final int SQUID_PORT = 3128;
     private static final String QUEUE_NAME = "trade_imports_animals_eu_notifications_gateway.fifo";
     private static final char[] TRUST_STORE_PASSWORD = "changeit".toCharArray();
-    private static final List<String> JVM_PROXY_PROPERTIES =
-        List.of("http.proxyHost", "http.proxyPort", "https.proxyHost", "https.proxyPort");
     private static final List<String> JVM_TRUST_STORE_PROPERTIES = List.of(
         "javax.net.ssl.trustStore", "javax.net.ssl.trustStorePassword", "javax.net.ssl.trustStoreType");
 
@@ -56,26 +51,14 @@ class SqsThroughCdpProxyIT extends IntegrationBase {
 
     @SuppressWarnings("resource")
     private static final FlociContainer FLOCI = new FlociContainer(
-        DockerImageName.parse("floci/floci:latest"))
+        ContainerImages.named("floci"))
         .withRegion(AWS_REGION)
         .withTlsConfig(tls -> tls.enabled(true).selfSigned(true).awsHttpsPort(HTTPS_PORT))
         .withNetwork(NETWORK)
         .withNetworkAliases(FLOCI_TLS_HOST);
 
     @SuppressWarnings("resource")
-    private static final GenericContainer<?> SQUID = new GenericContainer<>(
-        DockerImageName.parse("ubuntu/squid:latest"))
-        .withNetwork(NETWORK)
-        .withExposedPorts(SQUID_PORT)
-        .withCopyToContainer(Transferable.of("""
-            http_port 3128
-            http_access allow all
-            cache deny all
-            access_log stdio:/var/log/squid/access.log
-            """), "/etc/squid/squid.conf")
-        .waitingFor(Wait.forLogMessage(".*Accepting HTTP Socket connections.*", 1));
-
-    private static final ProxySelector JVM_DEFAULT_PROXY_SELECTOR = ProxySelector.getDefault();
+    private static final GenericContainer<?> SQUID = SquidProxy.container().withNetwork(NETWORK);
 
     private static final String QUEUE_URL;
 
@@ -91,15 +74,13 @@ class SqsThroughCdpProxyIT extends IntegrationBase {
         registry.add("app.aws.endpoint-override", () -> "https://" + FLOCI_TLS_HOST);
         registry.add("app.aws.access-key-id", FLOCI::getAccessKey);
         registry.add("app.aws.secret-access-key", FLOCI::getSecretKey);
-        registry.add("cdp.proxyUrl",
-            () -> "http://%s:%d".formatted(SQUID.getHost(), SQUID.getMappedPort(SQUID_PORT)));
+        registry.add("HTTP_PROXY",
+            () -> SquidProxy.url(SQUID));
     }
 
     @AfterAll
-    static void restoreJvmNetworking() {
-        JVM_PROXY_PROPERTIES.forEach(System::clearProperty);
+    static void restoreJvmTrustStore() {
         JVM_TRUST_STORE_PROPERTIES.forEach(System::clearProperty);
-        ProxySelector.setDefault(JVM_DEFAULT_PROXY_SELECTOR);
     }
 
     @MockitoBean
@@ -117,20 +98,13 @@ class SqsThroughCdpProxyIT extends IntegrationBase {
 
         assertThat(response.attributes().get(QueueAttributeName.QUEUE_ARN)).endsWith(":" + QUEUE_NAME);
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
-            assertThat(squidAccessLog().lines()).anyMatch(line ->
+            assertThat(SquidProxy.accessLog(SQUID).lines()).anyMatch(line ->
                 line.contains("TCP_TUNNEL/200") && line.contains("CONNECT " + FLOCI_TLS_HOST + ":" + HTTPS_PORT)));
-    }
-
-    private static String squidAccessLog() throws IOException, InterruptedException {
-        return SQUID.execInContainer("cat", "/var/log/squid/access.log").getStdout();
     }
 
     private static String createQueue() {
         try (SqsClient sqs = syncClient(FLOCI, AWS_REGION)) {
-            return sqs.createQueue(queue -> queue
-                    .queueName(QUEUE_NAME)
-                    .attributes(Map.of(QueueAttributeName.FIFO_QUEUE, "true")))
-                .queueUrl();
+            return createFifoQueue(sqs, QUEUE_NAME);
         }
     }
 

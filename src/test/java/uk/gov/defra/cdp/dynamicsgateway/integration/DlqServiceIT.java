@@ -2,25 +2,23 @@ package uk.gov.defra.cdp.dynamicsgateway.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociQueues.createFifoQueue;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociQueues.queueArn;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.asyncClientBuilder;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.syncClient;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.floci.testcontainers.FlociContainer;
 import java.time.Duration;
-import java.util.EnumMap;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.utility.DockerImageName;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.SqsClient;
-import software.amazon.awssdk.services.sqs.model.CreateQueueRequest;
 import software.amazon.awssdk.services.sqs.model.GetQueueAttributesRequest;
-import software.amazon.awssdk.services.sqs.model.GetQueueUrlRequest;
 import software.amazon.awssdk.services.sqs.model.ListMessageMoveTasksRequest;
 import software.amazon.awssdk.services.sqs.model.PurgeQueueRequest;
 import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
@@ -29,6 +27,7 @@ import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
 import uk.gov.defra.cdp.dynamicsgateway.configuration.NotificationSqsConfig;
 import uk.gov.defra.cdp.dynamicsgateway.notification.DlqListResponse;
 import uk.gov.defra.cdp.dynamicsgateway.notification.DlqService;
+import uk.gov.defra.cdp.dynamicsgateway.testsupport.ContainerImages;
 
 @Slf4j
 class DlqServiceIT {
@@ -46,7 +45,7 @@ class DlqServiceIT {
     // DlqService reads FIFO system attributes (message group / dedup id) on receive, so the emulator
     // must honour the MessageSystemAttributeNames request param the way production SQS does — Floci does.
     private static final FlociContainer FLOCI = new FlociContainer(
-        DockerImageName.parse("floci/floci:latest"))
+        ContainerImages.named("floci"))
         .withRegion(REGION);
 
     private static String sourceUrl;
@@ -65,7 +64,7 @@ class DlqServiceIT {
     static void createQueues() {
         asyncSqsClient = asyncClientBuilder(FLOCI, REGION).build();
         try (SqsClient sqs = syncClient(FLOCI, REGION)) {
-            dlqUrl = createFifoQueue(sqs, DLQ_QUEUE, Map.of());
+            dlqUrl = createFifoQueue(sqs, DLQ_QUEUE);
             dlqArn = queueArn(sqs, dlqUrl);
             // StartMessageMoveTask rejects a queue with "Source queue must be configured as a Dead
             // Letter Queue" unless some source queue's RedrivePolicy names it as the DLQ target —
@@ -256,26 +255,4 @@ class DlqServiceIT {
         }
     }
 
-    private static String createFifoQueue(SqsClient sqs, String name, Map<QueueAttributeName, String> extraAttributes) {
-        Map<QueueAttributeName, String> attributes = new EnumMap<>(Map.of(
-            // CONTENT_BASED_DEDUPLICATION off to match the CDP-provisioned production queues, so the
-            // tests exercise the explicit-dedup-id path rather than relying on SQS auto-generating one.
-            QueueAttributeName.FIFO_QUEUE, "true",
-            QueueAttributeName.CONTENT_BASED_DEDUPLICATION, "false"));
-        attributes.putAll(extraAttributes);
-        sqs.createQueue(CreateQueueRequest.builder()
-            .queueName(name)
-            .attributes(attributes)
-            .build());
-        return sqs.getQueueUrl(GetQueueUrlRequest.builder().queueName(name).build()).queueUrl();
-    }
-
-    private static String queueArn(SqsClient sqs, String queueUrl) {
-        return sqs.getQueueAttributes(GetQueueAttributesRequest.builder()
-                .queueUrl(queueUrl)
-                .attributeNames(QueueAttributeName.QUEUE_ARN)
-                .build())
-            .attributes()
-            .get(QueueAttributeName.QUEUE_ARN);
-    }
 }

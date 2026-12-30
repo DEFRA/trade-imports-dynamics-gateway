@@ -9,8 +9,7 @@ public record CdpConfig(
     String certificate,
     MetricsConfig metrics,
     String serviceVersion,
-    TracingConfig tracing,
-    String proxyUrl) {
+    TracingConfig tracing) {
 
   public record MetricsConfig(boolean enabled) {}
 

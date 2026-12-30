@@ -31,7 +31,7 @@ This gateway runs as part of that stack (the `servicebus` profile provides a
 local Azure Service Bus emulator for it to talk to). The stack stages this
 repo's `servicebus/servicebus-config.json` as the emulator's entity config.
 The integration tests, by contrast, are self-contained — they spin up their
-own emulator via Testcontainers (`mvn verify`), no running stack required.
+own emulator via Testcontainers (`./mvnw verify`), no running stack required.
 
 ### Configuration
 
@@ -52,7 +52,7 @@ There is no in-process retry: a transient ASB publish failure propagates on the 
 
 The service validates the ASB connection string at startup and will refuse to start if it is missing or blank. The target queue is taken from the `EntityPath` component of the connection string.
 
-A malformed `HTTP_PROXY` is logged with its user info replaced by `***`. The parse failure is logged through `ExceptionWithoutInput`, which names the exception class and keeps its frames but not its message, because the message repeats the URL, credentials included.
+The service refuses to start when `HTTP_PROXY` is set but is not `http://host:port`. The startup failure names the URL with its user info replaced by `***`, and carries the parse failure as an `ExceptionWithoutInput`, which names the exception class and keeps its frames but not its message, because the message repeats the URL, credentials included.
 
 The `local` Spring profile (`application-local.yml`) provides placeholder defaults so the service can start without real Azure or AWS credentials during local development.
 
@@ -148,16 +148,16 @@ spec is served at `/v3/api-docs`. The Swagger UI is **enabled only in the `local
 Run unit tests only:
 
 ```bash
-mvn test
+./mvnw test
 ```
 
 Run the full build including integration tests:
 
 ```bash
-mvn verify
+./mvnw verify
 ```
 
-Integration tests use [Testcontainers](https://testcontainers.com/) to spin up a real Azure Service Bus emulator (backed by SQL Server) and Floci (SQS) to verify end-to-end message delivery across both ingress paths. Docker must be running.
+Integration tests use [Testcontainers](https://testcontainers.com/) to spin up a real Azure Service Bus emulator (backed by SQL Server) and Floci (SQS) to verify end-to-end message delivery across both ingress paths. Docker must be running. [docs/build.md](docs/build.md) explains the toolchain, the dependency checks and where each test container image is pinned.
 
 Floci scopes SQS queues per region, so the integration tests' SQS client and the Floci container must sign for the same region as the application under test: `eu-west-2`, the application's default.
 
@@ -166,13 +166,13 @@ Floci scopes SQS queues per region, so the integration tests' SQS client and the
 Run the application with the `local` Spring profile, which enables the Floci endpoint override and additional actuator endpoints for debugging:
 
 ```bash
-mvn spring-boot:run -Dspring-boot.run.profiles=local
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
 Or equivalently:
 
 ```bash
-SPRING_PROFILES_ACTIVE=local mvn spring-boot:run
+SPRING_PROFILES_ACTIVE=local ./mvnw spring-boot:run
 ```
 
 The `local` profile defaults to plain AMQP against the emulator on `localhost:5672`

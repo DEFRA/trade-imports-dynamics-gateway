@@ -29,7 +29,7 @@ class AwsConfigTest {
 
     @Test
     void sqsAsyncClient_usesDefaultCredentialsAndNoEndpointOverride_whenNoneAreConfigured() {
-        AwsConfig awsConfig = new AwsConfig(REGION, new AppAwsConfig(null, null, null));
+        AwsConfig awsConfig = new AwsConfig(REGION, new AppAwsConfig(null, null, null), new ProxyConfig(""));
 
         try (SqsAsyncClient client = awsConfig.sqsAsyncClient(SQS_CALL_RECORDER)) {
             assertThat(client.serviceClientConfiguration().credentialsProvider())
@@ -40,7 +40,7 @@ class AwsConfigTest {
 
     @Test
     void sqsAsyncClient_usesStaticCredentialsAndTheEndpointOverride_whenBothAreConfigured() {
-        AwsConfig awsConfig = new AwsConfig(REGION, new AppAwsConfig(ENDPOINT, ACCESS_KEY, SECRET_KEY));
+        AwsConfig awsConfig = new AwsConfig(REGION, new AppAwsConfig(ENDPOINT, ACCESS_KEY, SECRET_KEY), new ProxyConfig(""));
 
         try (SqsAsyncClient client = awsConfig.sqsAsyncClient(SQS_CALL_RECORDER)) {
             assertThat(client.serviceClientConfiguration().credentialsProvider())
@@ -59,7 +59,7 @@ class AwsConfigTest {
     })
     void sqsAsyncClient_usesDefaultCredentials_whenTheEndpointIsSetButAStaticCredentialIsMissing(
             String accessKey, String secretKey) {
-        AwsConfig awsConfig = new AwsConfig(REGION, new AppAwsConfig(ENDPOINT, accessKey, secretKey));
+        AwsConfig awsConfig = new AwsConfig(REGION, new AppAwsConfig(ENDPOINT, accessKey, secretKey), new ProxyConfig(""));
 
         try (SqsAsyncClient client = awsConfig.sqsAsyncClient(SQS_CALL_RECORDER)) {
             assertThat(client.serviceClientConfiguration().credentialsProvider())
@@ -69,7 +69,7 @@ class AwsConfigTest {
 
     @Test
     void sqsAsyncClient_withEndpointOverride_logsTheEndpointOnce() {
-        AwsConfig awsConfig = new AwsConfig(REGION, new AppAwsConfig(ENDPOINT, ACCESS_KEY, SECRET_KEY));
+        AwsConfig awsConfig = new AwsConfig(REGION, new AppAwsConfig(ENDPOINT, ACCESS_KEY, SECRET_KEY), new ProxyConfig(""));
 
         List<ILoggingEvent> lines = loggedBy(AwsConfig.class, Level.INFO,
             () -> awsConfig.sqsAsyncClient(SQS_CALL_RECORDER).close());
@@ -83,7 +83,7 @@ class AwsConfigTest {
 
     @Test
     void sqsAsyncClient_shouldRecordEveryCallThroughTheSqsCallRecorder() {
-        AwsConfig awsConfig = new AwsConfig(REGION, new AppAwsConfig(null, null, null));
+        AwsConfig awsConfig = new AwsConfig(REGION, new AppAwsConfig(null, null, null), new ProxyConfig(""));
 
         try (SqsAsyncClient client = awsConfig.sqsAsyncClient(SQS_CALL_RECORDER)) {
             assertThat(client.serviceClientConfiguration().overrideConfiguration().executionInterceptors())

@@ -6,7 +6,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.DependsOn;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
@@ -26,24 +25,26 @@ import uk.gov.defra.cdp.dynamicsgateway.notification.NotificationErrorHandler;
 
 @Slf4j
 @Configuration
-@DependsOn("proxyConfig")
 @EnableConfigurationProperties(NotificationSqsConfig.class)
 public class AwsConfig {
 
     private final String region;
     private final AppAwsConfig appAwsConfig;
+    private final ProxyConfig proxyConfig;
 
     public AwsConfig(
         @Value("${aws.region}") String region,
-        AppAwsConfig appAwsConfig) {
+        AppAwsConfig appAwsConfig,
+        ProxyConfig proxyConfig) {
         this.region = region;
         this.appAwsConfig = appAwsConfig;
+        this.proxyConfig = proxyConfig;
     }
 
     @Bean
     public SqsAsyncClient sqsAsyncClient(SqsCallRecorder sqsCallRecorder) {
         SqsAsyncClientBuilder builder = SqsAsyncClient.builder()
-            .httpClientBuilder(NettyNioAsyncHttpClient.builder())
+            .httpClientBuilder(httpClientBuilder())
             .region(Region.of(region))
             .credentialsProvider(resolveCredentialsProvider())
             .overrideConfiguration(c -> c
@@ -69,6 +70,10 @@ public class AwsConfig {
             .sqsAsyncClient(sqsAsyncClient)
             .errorHandler(new NotificationErrorHandler(meterRegistry))
             .build();
+    }
+
+    private NettyNioAsyncHttpClient.Builder httpClientBuilder() {
+        return NettyNioAsyncHttpClient.builder().proxyConfiguration(proxyConfig.awsProxyConfiguration());
     }
 
     private boolean hasEndpointOverride() {
