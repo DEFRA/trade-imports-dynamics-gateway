@@ -26,7 +26,7 @@
     <sonar.coverage.exclusions>.github/**</sonar.coverage.exclusions>
     <amazon.awssdk.version>2.61.4</amazon.awssdk.version>
     <azure-sdk-bom.version>1.3.10</azure-sdk-bom.version>
-    <spring-cloud-aws.version>3.4.2</spring-cloud-aws.version>
+    <spring-cloud-aws.version>4.2.2</spring-cloud-aws.version>
     <lombok.version>1.18.48</lombok.version>
     <logback-ecs-encoder.version>1.8.0</logback-ecs-encoder.version>
     <aws-embedded-metrics.version>4.2.0</aws-embedded-metrics.version>
