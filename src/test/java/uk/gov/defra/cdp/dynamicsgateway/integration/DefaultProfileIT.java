@@ -1,13 +1,14 @@
 package uk.gov.defra.cdp.dynamicsgateway.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociQueues.createFifoQueue;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociQueues.queueArn;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.syncClient;
 
 import io.awspring.cloud.sqs.listener.AbstractMessageListenerContainer;
 import io.awspring.cloud.sqs.listener.MessageListenerContainer;
 import io.awspring.cloud.sqs.listener.MessageListenerContainerRegistry;
 import io.floci.testcontainers.FlociContainer;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -15,7 +16,6 @@ import org.springframework.core.env.Environment;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import software.amazon.awssdk.services.sqs.SqsClient;
-import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
 import uk.gov.defra.cdp.dynamicsgateway.testsupport.ContainerImages;
 import uk.gov.defra.cdp.dynamicsgateway.testsupport.TestCertificates;
 
@@ -41,11 +41,7 @@ class DefaultProfileIT {
         try (SqsClient sqs = syncClient(FLOCI, AWS_REGION)) {
             QUEUE_URL = createFifoQueue(sqs, QUEUE_NAME);
             DLQ_URL = createFifoQueue(sqs, DLQ_NAME);
-            DLQ_ARN = sqs.getQueueAttributes(attributes -> attributes
-                    .queueUrl(DLQ_URL)
-                    .attributeNames(QueueAttributeName.QUEUE_ARN))
-                .attributes()
-                .get(QueueAttributeName.QUEUE_ARN);
+            DLQ_ARN = queueArn(sqs, DLQ_URL);
         }
     }
 
@@ -88,12 +84,5 @@ class DefaultProfileIT {
 
     private static Iterable<String> queueNamesOf(MessageListenerContainer<?> container) {
         return ((AbstractMessageListenerContainer<?, ?, ?>) container).getQueueNames();
-    }
-
-    private static String createFifoQueue(SqsClient sqs, String queueName) {
-        return sqs.createQueue(queue -> queue
-                .queueName(queueName)
-                .attributes(Map.of(QueueAttributeName.FIFO_QUEUE, "true")))
-            .queueUrl();
     }
 }

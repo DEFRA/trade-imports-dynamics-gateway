@@ -2,6 +2,7 @@ package uk.gov.defra.cdp.dynamicsgateway.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociQueues.createFifoQueue;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.syncClient;
 
 import com.azure.messaging.servicebus.ServiceBusSenderClient;
@@ -21,7 +22,6 @@ import java.security.KeyStore;
 import java.security.cert.CertificateFactory;
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -115,10 +115,7 @@ class SqsThroughCdpProxyIT extends IntegrationBase {
 
     private static String createQueue() {
         try (SqsClient sqs = syncClient(FLOCI, AWS_REGION)) {
-            return sqs.createQueue(queue -> queue
-                    .queueName(QUEUE_NAME)
-                    .attributes(Map.of(QueueAttributeName.FIFO_QUEUE, "true")))
-                .queueUrl();
+            return createFifoQueue(sqs, QUEUE_NAME);
         }
     }
 

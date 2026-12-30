@@ -2,13 +2,14 @@ package uk.gov.defra.cdp.dynamicsgateway.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociQueues.createFifoQueue;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociQueues.queueArn;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.asyncClientBuilder;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.syncClient;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.floci.testcontainers.FlociContainer;
 import java.time.Duration;
-import java.util.EnumMap;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.AfterAll;
@@ -17,9 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.SqsClient;
-import software.amazon.awssdk.services.sqs.model.CreateQueueRequest;
 import software.amazon.awssdk.services.sqs.model.GetQueueAttributesRequest;
-import software.amazon.awssdk.services.sqs.model.GetQueueUrlRequest;
 import software.amazon.awssdk.services.sqs.model.ListMessageMoveTasksRequest;
 import software.amazon.awssdk.services.sqs.model.PurgeQueueRequest;
 import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
@@ -65,7 +64,7 @@ class DlqServiceIT {
     static void createQueues() {
         asyncSqsClient = asyncClientBuilder(FLOCI, REGION).build();
         try (SqsClient sqs = syncClient(FLOCI, REGION)) {
-            dlqUrl = createFifoQueue(sqs, DLQ_QUEUE, Map.of());
+            dlqUrl = createFifoQueue(sqs, DLQ_QUEUE);
             dlqArn = queueArn(sqs, dlqUrl);
             // StartMessageMoveTask rejects a queue with "Source queue must be configured as a Dead
             // Letter Queue" unless some source queue's RedrivePolicy names it as the DLQ target —
@@ -256,26 +255,4 @@ class DlqServiceIT {
         }
     }
 
-    private static String createFifoQueue(SqsClient sqs, String name, Map<QueueAttributeName, String> extraAttributes) {
-        Map<QueueAttributeName, String> attributes = new EnumMap<>(Map.of(
-            // CONTENT_BASED_DEDUPLICATION off to match the CDP-provisioned production queues, so the
-            // tests exercise the explicit-dedup-id path rather than relying on SQS auto-generating one.
-            QueueAttributeName.FIFO_QUEUE, "true",
-            QueueAttributeName.CONTENT_BASED_DEDUPLICATION, "false"));
-        attributes.putAll(extraAttributes);
-        sqs.createQueue(CreateQueueRequest.builder()
-            .queueName(name)
-            .attributes(attributes)
-            .build());
-        return sqs.getQueueUrl(GetQueueUrlRequest.builder().queueName(name).build()).queueUrl();
-    }
-
-    private static String queueArn(SqsClient sqs, String queueUrl) {
-        return sqs.getQueueAttributes(GetQueueAttributesRequest.builder()
-                .queueUrl(queueUrl)
-                .attributeNames(QueueAttributeName.QUEUE_ARN)
-                .build())
-            .attributes()
-            .get(QueueAttributeName.QUEUE_ARN);
-    }
 }

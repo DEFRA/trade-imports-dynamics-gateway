@@ -7,6 +7,7 @@ import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.SQ
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.SQS_RECEIVE_MESSAGE;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.durationCount;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.failureTotal;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociQueues.createFifoQueue;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.asyncClientBuilder;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.syncClient;
 
@@ -15,14 +16,12 @@ import io.floci.testcontainers.FlociContainer;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
-import java.util.Map;
 import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.SqsClient;
-import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
 import uk.gov.defra.cdp.dynamicsgateway.configuration.NotificationSqsConfig;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.Dependency;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.ExternalCallRecorder;
@@ -152,15 +151,6 @@ class SqsMetricsIT {
                 .messageGroupId(GROUP)
                 .messageDeduplicationId(dedupId));
         }
-    }
-
-    private static String createFifoQueue(SqsClient sqs, String name) {
-        return sqs.createQueue(request -> request
-                .queueName(name)
-                .attributes(Map.of(
-                    QueueAttributeName.FIFO_QUEUE, "true",
-                    QueueAttributeName.CONTENT_BASED_DEDUPLICATION, "false")))
-            .queueUrl();
     }
 
     private static SqsAsyncClient buildAsyncSqsClient() {

@@ -2,13 +2,12 @@ package uk.gov.defra.cdp.dynamicsgateway.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociQueues.createFifoQueue;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.asyncClientBuilder;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.syncClient;
 
 import io.floci.testcontainers.FlociContainer;
 import java.time.Duration;
-import java.util.EnumMap;
-import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -16,9 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.SqsClient;
-import software.amazon.awssdk.services.sqs.model.CreateQueueRequest;
 import software.amazon.awssdk.services.sqs.model.GetQueueAttributesRequest;
-import software.amazon.awssdk.services.sqs.model.GetQueueUrlRequest;
 import software.amazon.awssdk.services.sqs.model.PurgeQueueRequest;
 import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
 import software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest;
@@ -151,16 +148,5 @@ class NotificationQueueServiceIT {
         } catch (Exception e) {
             log.debug("Queue purge skipped: {}", e.getMessage());
         }
-    }
-
-    private static String createFifoQueue(SqsClient sqs, String name) {
-        Map<QueueAttributeName, String> attributes = new EnumMap<>(Map.of(
-            QueueAttributeName.FIFO_QUEUE, "true",
-            QueueAttributeName.CONTENT_BASED_DEDUPLICATION, "false"));
-        sqs.createQueue(CreateQueueRequest.builder()
-            .queueName(name)
-            .attributes(attributes)
-            .build());
-        return sqs.getQueueUrl(GetQueueUrlRequest.builder().queueName(name).build()).queueUrl();
     }
 }
