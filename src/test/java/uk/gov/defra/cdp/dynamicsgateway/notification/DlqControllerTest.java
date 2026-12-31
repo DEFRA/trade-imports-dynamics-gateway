@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.DLQ_ARN;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.DLQ_URL;
@@ -25,6 +25,7 @@ import org.springframework.context.annotation.ComponentScan.Filter;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.model.Message;
@@ -75,18 +76,28 @@ class DlqControllerTest {
     }
 
     @Test
-    void list_returnsMessagesAndCount_inSnakeCase() throws Exception {
-        Message message = sqs.message("id-1", "{\"key\":\"a\"}", 3, "rh-1");
+    void list_returnsEveryMessageFieldAndTheCount_inSnakeCase() throws Exception {
+        Message message = sqs.message("dedup-1", "{\"eventId\":\"evt-1\"}", 3, "rh-1");
         sqs.stubGetCount("5");
         sqs.stubReceive(sqs.batch(message), EMPTY);
         sqs.stubChangeVisibilityBatch();
 
         mockMvc.perform(get(BASE_PATH))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.approximate_count").value(5))
-            .andExpect(jsonPath("$.messages[0].id").value("id-1"))
-            .andExpect(jsonPath("$.messages[0].message_group_id").value(GROUP_ID))
-            .andExpect(jsonPath("$.messages[0].approximate_receive_count").value(3));
+            .andExpect(content().json("""
+                {
+                  "messages": [
+                    {
+                      "id": "evt-1",
+                      "message_group_id": "%s",
+                      "deduplication_id": "dedup-1",
+                      "approximate_receive_count": 3,
+                      "body": "{\\"eventId\\":\\"evt-1\\"}"
+                    }
+                  ],
+                  "approximate_count": 5
+                }
+                """.formatted(GROUP_ID), JsonCompareMode.STRICT));
     }
 
     @Test
@@ -98,9 +109,19 @@ class DlqControllerTest {
     }
 
     @Test
-    void list_returnsBadRequest_whenLimitExceedsMax() throws Exception {
-        mockMvc.perform(get(BASE_PATH).param("limit", "100000"))
-            .andExpect(status().isBadRequest());
+    void list_returnsTheBadRequestProblem_whenLimitExceedsMax() throws Exception {
+        mockMvc.perform(get(BASE_PATH).param("limit", "100000").header("x-cdp-request-id", "trace-limit"))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().json("""
+                {
+                  "type": "/problems/bad-request",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "Request parameter is invalid",
+                  "instance": "/dlq/notifications",
+                  "traceId": "trace-limit"
+                }
+                """, JsonCompareMode.STRICT));
 
         verifyNoInteractions(sqsAsyncClient);
     }
@@ -142,11 +163,20 @@ class DlqControllerTest {
     }
 
     @Test
-    void replayAll_returnsBadGateway_whenAnotherMoveTaskIsAlreadyRunning() throws Exception {
+    void replayAll_returnsTheUpstreamErrorProblem_whenAnotherMoveTaskIsAlreadyRunning() throws Exception {
         sqs.stubStartMoveTaskAlreadyRunning();
 
         mockMvc.perform(post(REPLAY_ALL_PATH))
-            .andExpect(status().isBadGateway());
+            .andExpect(status().isBadGateway())
+            .andExpect(content().json("""
+                {
+                  "type": "/problems/upstream-error",
+                  "title": "Upstream Service Error",
+                  "status": 502,
+                  "detail": "Failed to complete the requested SQS operation",
+                  "instance": "/dlq/notifications/replay-all"
+                }
+                """, JsonCompareMode.STRICT));
     }
 
     @Test

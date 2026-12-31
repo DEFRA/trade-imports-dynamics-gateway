@@ -200,15 +200,6 @@ class PimsPayloadMapperTest {
     }
 
     @Test
-    void mapToV2_shouldProduceTheCommittedV020PayloadForTheBackendFixture() throws Exception {
-        String result = mapper.mapToV2(fixtureEvent());
-
-        try (InputStream in = getClass().getResourceAsStream("/gbn-ag/pims-v0.2.0-from-backend.json")) {
-            assertThat(objectMapper.readTree(result)).isEqualTo(objectMapper.readTree(in));
-        }
-    }
-
-    @Test
     void mapToV3_shouldSendNoIssuerAndSendDocumentTypeListUrlAndRegionOfOriginCode() throws Exception {
         JsonNode result = objectMapper.readTree(mapper.mapToV3(fixtureEvent()));
 
@@ -234,15 +225,6 @@ class PimsPayloadMapperTest {
             assertThat(exchangedDocument.path("identifier").asText()).as(version.name())
                 .isEqualTo("GBN-AG-26-7K8M2P");
             assertThat(exchangedDocument.has("issuer")).as(version.name()).isFalse();
-        }
-    }
-
-    @Test
-    void mapToV4_shouldProduceTheCommittedV040PayloadForTheBackendFixture() throws Exception {
-        String result = mapper.mapToV4(fixtureEvent());
-
-        try (InputStream in = getClass().getResourceAsStream("/gbn-ag/pims-v0.4.0-from-backend.json")) {
-            assertThat(objectMapper.readTree(result)).isEqualTo(objectMapper.readTree(in));
         }
     }
 

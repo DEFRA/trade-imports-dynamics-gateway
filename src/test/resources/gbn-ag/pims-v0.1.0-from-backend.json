@@ -1,0 +1,201 @@
+{
+  "eventId" : "3f2b8c1e-5d4a-4e6b-9c7d-2a1b0e9f8d7c",
+  "aggregateType" : "Notification",
+  "subType" : "GBN-AG",
+  "aggregateId" : "Imports.Notification.GBN-AG.GBN-AG-26-7K8M2P",
+  "aggregateVersion" : 1,
+  "eventType" : "uk.gov.defra.imports.notification.NotificationSubmitted",
+  "timestamp" : "2026-05-21T10:15:00Z",
+  "data" : {
+    "$model" : "defra/certificate-internal/1",
+    "$type" : "gbn-ag",
+    "exchangedDocument" : {
+      "identifier" : "GBN-AG-26-7K8M2P",
+      "traderAssignedId" : "Imports456_GB",
+      "notificationStatusCode" : "SUBMITTED",
+      "versionId" : 1,
+      "issueDateTime" : "2026-05-21T10:15:00Z",
+      "firstSignatoryAuthentication" : {
+        "includedClause" : [ {
+          "identifier" : "PURPOSE",
+          "content" : "INTERNAL_MARKET",
+          "urlId" : "https://refdata.tbc.defra.gov.uk/gbn-ag-purposes"
+        }, {
+          "identifier" : "INTERNAL_MARKET_PURPOSE",
+          "content" : "BREEDING",
+          "urlId" : "https://refdata.tbc.defra.gov.uk/gbn-ag-internal-market-purposes"
+        }, {
+          "identifier" : "GOODS_CERTIFIED_AS",
+          "content" : "FURTHER_KEEPING",
+          "urlId" : "https://refdata.tbc.defra.gov.uk/gbn-ag-goods-certified-as"
+        } ]
+      }
+    },
+    "specifiedConsignment" : {
+      "consignorParty" : {
+        "name" : "Ferme Rosales",
+        "partyTypeCode" : [ ],
+        "postalAddress" : {
+          "lineOne" : "43 Rue de la Paix",
+          "cityName" : "Lyon",
+          "countryId" : "FR"
+        }
+      },
+      "consigneeParty" : {
+        "name" : "Linus George Ltd",
+        "partyTypeCode" : [ ],
+        "postalAddress" : {
+          "lineOne" : "558 Oak Street",
+          "cityName" : "Ashford",
+          "countryId" : "GB"
+        }
+      },
+      "despatchParty" : {
+        "name" : "Ferme du Massif Central",
+        "partyTypeCode" : [ ],
+        "postalAddress" : {
+          "lineOne" : "Route de la Vallee 12",
+          "cityName" : "Clermont-Ferrand",
+          "countryId" : "FR"
+        }
+      },
+      "deliveryParty" : {
+        "name" : "Linus George Farm",
+        "partyTypeCode" : [ ],
+        "postalAddress" : {
+          "lineOne" : "Hill Farm Lane",
+          "cityName" : "Ashford",
+          "countryId" : "GB"
+        }
+      },
+      "importer" : {
+        "name" : "GB Animal Imports",
+        "partyTypeCode" : [ ],
+        "postalAddress" : {
+          "lineOne" : "5 Port Way",
+          "cityName" : "Dover",
+          "countryId" : "GB"
+        }
+      },
+      "carrier" : {
+        "identifier" : "UK/TRANS/T1/00012345",
+        "urlId" : "https://refdata.tbc.defra.gov.uk/uk_transporter_authorisation",
+        "name" : "Acme Transport Ltd",
+        "partyTypeCode" : [ {
+          "value" : "COMMERCIAL",
+          "urlId" : "https://refdata.tbc.defra.gov.uk/gbn-ag-transporter-types"
+        } ],
+        "postalAddress" : {
+          "lineOne" : "1 Haulage Way",
+          "cityName" : "Folkestone",
+          "countryId" : "GB"
+        }
+      },
+      "originCountry" : {
+        "code" : {
+          "value" : "ES"
+        }
+      },
+      "unloadingBaseportLocation" : {
+        "identifier" : "GBDVR"
+      },
+      "mainCarriageLogisticsTransportMovement" : [ {
+        "modeCode" : 3,
+        "usedLogisticsTransportMeans" : {
+          "name" : "AB12 CDE"
+        },
+        "arrivalEvent" : [ {
+          "scheduledOccurrenceDateTime" : "2026-05-06T00:00:00Z"
+        } ]
+      } ],
+      "isOrHasUnweanedAnimals" : true,
+      "includedConsignmentItem" : [ {
+        "includedTradeLineItem" : [ {
+          "applicableClassification" : {
+            "systemId" : "CN",
+            "classCode" : {
+              "value" : "01020000"
+            }
+          },
+          "specifiedLineTradeDelivery" : [ {
+            "productUnitQuantity" : {
+              "content" : 2
+            }
+          } ],
+          "physicalReferencedLogisticsPackage" : [ {
+            "itemQuantity" : 1
+          } ],
+          "individualTradeProductInstance" : [ {
+            "identifier" : [ {
+              "typeCode" : "EAR_TAG",
+              "content" : "UK01234567890"
+            }, {
+              "typeCode" : "PASSPORT",
+              "content" : "UK0123456700999"
+            } ]
+          }, {
+            "identifier" : [ {
+              "typeCode" : "EAR_TAG",
+              "content" : "UK01234567891"
+            }, {
+              "typeCode" : "PASSPORT",
+              "content" : "UK0123456700998"
+            } ]
+          } ]
+        }, {
+          "applicableClassification" : {
+            "systemId" : "CN",
+            "classCode" : {
+              "value" : "01020000"
+            }
+          },
+          "specifiedLineTradeDelivery" : [ {
+            "productUnitQuantity" : {
+              "content" : 1
+            }
+          } ],
+          "physicalReferencedLogisticsPackage" : [ {
+            "itemQuantity" : 1
+          } ],
+          "individualTradeProductInstance" : [ {
+            "identifier" : [ {
+              "typeCode" : "PASSPORT",
+              "content" : "GB-PET-00123"
+            }, {
+              "typeCode" : "MICROCHIP",
+              "content" : "900123456789012"
+            }, {
+              "typeCode" : "TATTOO",
+              "content" : "TT-4471"
+            } ]
+          } ]
+        }, {
+          "applicableClassification" : {
+            "systemId" : "CN",
+            "classCode" : {
+              "value" : "01020000"
+            }
+          },
+          "specifiedLineTradeDelivery" : [ {
+            "productUnitQuantity" : {
+              "content" : 1
+            }
+          } ],
+          "physicalReferencedLogisticsPackage" : [ {
+            "itemQuantity" : 1
+          } ],
+          "individualTradeProductInstance" : [ {
+            "identifier" : [ {
+              "typeCode" : "PASSPORT",
+              "content" : "GBR-826-0012345"
+            }, {
+              "typeCode" : "MICROCHIP",
+              "content" : "826003200123456"
+            } ]
+          } ]
+        } ]
+      } ]
+    }
+  },
+  "statusChanges" : [ ]
+}
