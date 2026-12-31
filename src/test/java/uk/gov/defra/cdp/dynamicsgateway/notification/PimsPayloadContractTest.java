@@ -2,8 +2,6 @@ package uk.gov.defra.cdp.dynamicsgateway.notification;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,15 +47,9 @@ class PimsPayloadContractTest {
     private void assertPayloadMatches(Function<OutboxEvent, String> mapToPayload, String expectedPath)
             throws IOException {
         OutboxEvent event = mapper.parse(
-            bootObjectMapper.readTree(resource("/gbn-ag/notification-submitted-from-backend.json")));
+            bootObjectMapper.readTree(PimsFixtures.read(PimsFixtures.BACKEND_NOTIFICATION)));
 
         JsonAssert.comparator(JsonCompareMode.STRICT)
-            .assertIsMatch(resource(expectedPath), mapToPayload.apply(event));
-    }
-
-    private String resource(String path) throws IOException {
-        try (InputStream in = getClass().getResourceAsStream(path)) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        }
+            .assertIsMatch(PimsFixtures.read(expectedPath), mapToPayload.apply(event));
     }
 }

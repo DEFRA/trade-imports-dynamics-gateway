@@ -7,7 +7,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -377,12 +376,10 @@ class PimsPayloadMapperTest {
     }
 
     private JsonNode fixtureJson() throws Exception {
-        return jsonResource("/gbn-ag/notification-submitted-from-backend.json");
+        return jsonResource(PimsFixtures.BACKEND_NOTIFICATION);
     }
 
     private JsonNode jsonResource(String path) throws Exception {
-        try (InputStream in = getClass().getResourceAsStream(path)) {
-            return objectMapper.readTree(in);
-        }
+        return objectMapper.readTree(PimsFixtures.read(path));
     }
 }
