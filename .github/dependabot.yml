@@ -152,15 +152,16 @@ updates:
       - dependency-name: 'org.springframework.boot:spring-boot-starter-parent'
         versions:
           - '[4.0.0,5.0.0)'
-      # held: io.awspring.cloud:spring-cloud-aws-starter-sqs, since 2026-11-30
-      # spring-cloud-aws 4 needs Spring Boot 4, which waits on EUDPA-852
-      # Failing test: None yet: green on Boot 3.5, but Spring Cloud AWS 4
-      # supports only Boot 4
+      # held: io.awspring.cloud:spring-cloud-aws-dependencies, since 2026-11-30
+      # spring-cloud-aws-dependencies 4 needs Spring Boot 4, which waits on
+      # EUDPA-852
+      # Failing test: E2E Tests and SonarCloud Scan on Dependabot's
+      # spring-cloud-aws-dependencies 4.2.2 pull request
       # Lift it with tim deps lift when a newer
-      # io.awspring.cloud:spring-cloud-aws-starter-sqs or
+      # io.awspring.cloud:spring-cloud-aws-dependencies or
       # org.springframework.boot:spring-boot-starter-parent clears it.
-      # https://github.com/DEFRA/trade-imports-dynamics-gateway/pull/43
-      - dependency-name: 'io.awspring.cloud:spring-cloud-aws-starter-sqs'
+      # https://github.com/DEFRA/trade-imports-ins-backend/pull/41
+      - dependency-name: 'io.awspring.cloud:spring-cloud-aws-dependencies'
         versions:
           - '[4.0.0,5.0.0)'
 
