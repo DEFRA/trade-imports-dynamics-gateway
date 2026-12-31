@@ -2,9 +2,6 @@ package uk.gov.defra.cdp.dynamicsgateway.events;
 
 import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.withNotification;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.annotation.Timed;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,6 +12,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @Slf4j
 @RestController
@@ -23,13 +23,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class EventsSendController {
 
     private final QueueMessageSender queueMessageSender;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
 
     @Timed("controller.publishEvent.time")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.ACCEPTED)
     public void publishEvent(@RequestBody JsonNode body) {
-        String aggregateId = body.path("aggregateId").asText(null);
+        String aggregateId = body.path("aggregateId").asString(null);
         if (aggregateId == null || aggregateId.isBlank()) {
             throw new IllegalArgumentException("aggregateId is required");
         }
@@ -37,8 +37,8 @@ public class EventsSendController {
         withNotification(log.atInfo(), aggregateId)
             .log("Received event for forwarding to Azure Service Bus");
         try {
-            queueMessageSender.publish(objectMapper.writeValueAsString(body), aggregateId);
-        } catch (JsonProcessingException e) {
+            queueMessageSender.publish(jsonMapper.writeValueAsString(body), aggregateId);
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("Request body is not serializable", e);
         }
     }

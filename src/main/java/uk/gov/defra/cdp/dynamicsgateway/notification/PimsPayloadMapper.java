@@ -1,10 +1,10 @@
 package uk.gov.defra.cdp.dynamicsgateway.notification;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsNonRetryableException;
 import uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput;
 import uk.gov.defra.cdp.dynamicsgateway.notification.outbox.OutboxEvent;
@@ -13,7 +13,7 @@ import uk.gov.defra.cdp.dynamicsgateway.notification.outbox.OutboxEvent;
 @RequiredArgsConstructor
 class PimsPayloadMapper {
 
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
     private final PimsEventMapper pimsEventMapper;
     private final PimsEventMapperV2 pimsEventMapperV2;
     private final PimsEventMapperV3 pimsEventMapperV3;
@@ -21,8 +21,8 @@ class PimsPayloadMapper {
 
     OutboxEvent parse(JsonNode body) {
         try {
-            return objectMapper.treeToValue(body, OutboxEvent.class);
-        } catch (JsonProcessingException e) {
+            return jsonMapper.treeToValue(body, OutboxEvent.class);
+        } catch (JacksonException e) {
             throw new SqsNonRetryableException(
                 "Failed to map body to OutboxEvent", ExceptionWithoutInput.standingInFor(e));
         }
@@ -46,8 +46,8 @@ class PimsPayloadMapper {
 
     private String serialise(Object pimsEvent) {
         try {
-            return objectMapper.writeValueAsString(pimsEvent);
-        } catch (JsonProcessingException e) {
+            return jsonMapper.writeValueAsString(pimsEvent);
+        } catch (JacksonException e) {
             throw new SqsNonRetryableException(
                 "Failed to write PIMS payload as JSON", ExceptionWithoutInput.standingInFor(e));
         }

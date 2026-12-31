@@ -1,7 +1,7 @@
 package uk.gov.defra.cdp.dynamicsgateway.notification;
 
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.databind.annotation.JsonNaming;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 /**
  * A single DLQ message projected for the admin list/detail view. Serialised snake_case per the REST
