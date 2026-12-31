@@ -12,8 +12,6 @@ import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.syncC
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ServiceBusFailures.nonTransientSendFailure;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ServiceBusFailures.transientSendFailure;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doCallRealMethod;
@@ -52,6 +50,8 @@ import software.amazon.awssdk.services.sqs.model.PurgeQueueRequest;
 import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
 import software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest;
 import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.Dependency;
 import uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedConsole;
 import uk.gov.defra.cdp.dynamicsgateway.testsupport.ContainerImages;
@@ -139,9 +139,9 @@ class NotificationSqsListenerIT extends IntegrationBase {
             Optional<ServiceBusReceivedMessage> received = tryReceiveFromAsb();
             assertThat(received).isPresent();
             String asbBody = received.get().getBody().toString();
-            JsonNode pimsNode = new ObjectMapper().readTree(asbBody);
-            assertThat(pimsNode.path("aggregateId").asText()).isEqualTo(AGGREGATE_ID);
-            assertThat(pimsNode.path("eventType").asText())
+            JsonNode pimsNode = JsonMapper.builder().build().readTree(asbBody);
+            assertThat(pimsNode.path("aggregateId").asString()).isEqualTo(AGGREGATE_ID);
+            assertThat(pimsNode.path("eventType").asString())
                 .isEqualTo("uk.gov.defra.imports.notification.NotificationSubmitted");
             assertThat(received.get().getRawAmqpMessage().getProperties().getContentType()).isEqualTo("application/json");
             assertThat(received.get().getMessageId()).isEqualTo(deduplicationId);
@@ -162,8 +162,8 @@ class NotificationSqsListenerIT extends IntegrationBase {
         }
 
         JsonNode receive = receiveLine(console).orElseThrow();
-        assertThat(receive.path("event").path("reference").asText()).isEqualTo("GBN-AG-26-001");
-        assertThat(receive.path("tenant").path("message").asText())
+        assertThat(receive.path("event").path("reference").asString()).isEqualTo("GBN-AG-26-001");
+        assertThat(receive.path("tenant").path("message").asString())
             .isEqualTo("sqsMessageId " + sqsMessageId + ", deduplicationId " + deduplicationId
                 + ", receiveCount 1, bodyLength " + body.length());
         assertThat(receive.has("event.reference")).isFalse();
@@ -225,19 +225,19 @@ class NotificationSqsListenerIT extends IntegrationBase {
         ServiceBusReceivedMessage v4 = versions.get(3);
 
         JsonNode v3Body = readBody(v3);
-        assertThat(v3Body.path("metadata").path("schemaVersion").asText()).isEqualTo("0.3.0");
-        assertThat(v3Body.path("metadata").path("schemaUri").asText()).endsWith("gbn-ag-pims-v0.3.0.schema.json");
+        assertThat(v3Body.path("metadata").path("schemaVersion").asString()).isEqualTo("0.3.0");
+        assertThat(v3Body.path("metadata").path("schemaUri").asString()).endsWith("gbn-ag-pims-v0.3.0.schema.json");
         assertThat(v3Body.path("data").path("specifiedConsignment").path("originCountry")
-            .path("regionOfOriginCode").asText()).isEqualTo("ES-12345");
+            .path("regionOfOriginCode").asString()).isEqualTo("ES-12345");
 
         JsonNode v1Metadata = readBody(v1).path("metadata");
-        assertThat(v1Metadata.path("schemaVersion").asText()).isEqualTo("0.1.0");
-        assertThat(v1Metadata.path("schemaUri").asText()).endsWith("gbn-ag-pims-v0.1.0.schema.json");
+        assertThat(v1Metadata.path("schemaVersion").asString()).isEqualTo("0.1.0");
+        assertThat(v1Metadata.path("schemaUri").asString()).endsWith("gbn-ag-pims-v0.1.0.schema.json");
 
         JsonNode v2Body = readBody(v2);
         JsonNode v2Metadata = v2Body.path("metadata");
-        assertThat(v2Metadata.path("schemaVersion").asText()).isEqualTo("0.2.0");
-        assertThat(v2Metadata.path("schemaUri").asText()).endsWith("gbn-ag-pims-v0.2.0.schema.json");
+        assertThat(v2Metadata.path("schemaVersion").asString()).isEqualTo("0.2.0");
+        assertThat(v2Metadata.path("schemaUri").asString()).endsWith("gbn-ag-pims-v0.2.0.schema.json");
         assertThat(v2Metadata.properties()).extracting(Map.Entry::getKey)
             .as("PIMS metadata carries the correlation id and the stream's own schema identifiers, nothing else")
             .containsExactlyInAnyOrder("correlationId", "schemaVersion", "schemaUri");
@@ -248,10 +248,10 @@ class NotificationSqsListenerIT extends IntegrationBase {
             .as("subordinateTradeCountrySubDivision is a single object in v0.2.0, not an array")
             .isTrue();
         assertThat(subdivision.isArray()).isFalse();
-        assertThat(subdivision.path("identifier").asText()).isEqualTo("ES-CN");
-        assertThat(subdivision.path("urlId").asText())
+        assertThat(subdivision.path("identifier").asString()).isEqualTo("ES-CN");
+        assertThat(subdivision.path("urlId").asString())
             .isEqualTo("https://refdata.tbc.defra.gov.uk/country_subdivisions");
-        assertThat(subdivision.path("functionTypeCode").path("content").asText()).isEqualTo("106");
+        assertThat(subdivision.path("functionTypeCode").path("content").asString()).isEqualTo("106");
         assertThat(consignment.path("originCountry").has("regionOfOriginCode"))
             .as("regionOfOriginCode is not part of v0.2.0")
             .isFalse();
@@ -260,7 +260,7 @@ class NotificationSqsListenerIT extends IntegrationBase {
         assertThat(lineItems).hasSize(2);
         assertThat(lineItems.get(0).path("applicableClassification").isArray()).isTrue();
         assertThat(lineItems.get(0).path("applicableClassification")).hasSize(1);
-        assertThat(lineItems.get(0).path("applicableClassification").get(0).path("systemId").asText())
+        assertThat(lineItems.get(0).path("applicableClassification").get(0).path("systemId").asString())
             .isEqualTo("CN");
         assertThat(lineItems.get(1).has("applicableClassification"))
             .as("applicableClassification must be omitted rather than emitted as an empty array")
@@ -268,10 +268,10 @@ class NotificationSqsListenerIT extends IntegrationBase {
 
         JsonNode v4Body = readBody(v4);
         JsonNode v4Metadata = v4Body.path("metadata");
-        assertThat(v4Metadata.path("schemaVersion").asText()).isEqualTo("0.4.0");
-        assertThat(v4Metadata.path("schemaUri").asText()).endsWith("gbn-ag-pims-v0.4.0.schema.json");
+        assertThat(v4Metadata.path("schemaVersion").asString()).isEqualTo("0.4.0");
+        assertThat(v4Metadata.path("schemaUri").asString()).endsWith("gbn-ag-pims-v0.4.0.schema.json");
         assertThat(v4Body.path("data").path("specifiedConsignment").path("originCountry")
-            .path("regionOfOriginCode").asText()).isEqualTo("ES-12345");
+            .path("regionOfOriginCode").asString()).isEqualTo("ES-12345");
         assertThat(v4Body.path("data").path("specifiedConsignment"))
             .isEqualTo(v3Body.path("data").path("specifiedConsignment"));
 
@@ -344,8 +344,8 @@ class NotificationSqsListenerIT extends IntegrationBase {
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
             Optional<ServiceBusReceivedMessage> received = tryReceiveFromAsb();
             assertThat(received).isPresent();
-            JsonNode pimsNode = new ObjectMapper().readTree(received.get().getBody().toString());
-            assertThat(pimsNode.path("aggregateId").asText()).isEqualTo(AGGREGATE_ID);
+            JsonNode pimsNode = JsonMapper.builder().build().readTree(received.get().getBody().toString());
+            assertThat(pimsNode.path("aggregateId").asString()).isEqualTo(AGGREGATE_ID);
         });
         verify(senderClient, atLeast(2)).sendMessage(any(ServiceBusMessage.class));
         await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
@@ -476,7 +476,7 @@ class NotificationSqsListenerIT extends IntegrationBase {
 
     private static JsonNode readBody(ServiceBusReceivedMessage message) {
         try {
-            return new ObjectMapper().readTree(message.getBody().toString());
+            return JsonMapper.builder().build().readTree(message.getBody().toString());
         } catch (Exception e) {
             throw new IllegalStateException("ASB message body was not valid JSON", e);
         }

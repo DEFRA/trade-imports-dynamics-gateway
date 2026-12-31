@@ -98,12 +98,12 @@ class HealthCheckConfigIT extends IntegrationBase {
                     });
 
             assertThat(console.jsonLines())
-                .extracting(line -> line.path("url").path("path").asText())
+                .extracting(line -> line.path("url").path("path").asString())
                 .contains("/actuator/info");
             assertThat(console.jsonLines())
-                .filteredOn(line -> line.path("url").path("path").asText().equals("/health"))
+                .filteredOn(line -> line.path("url").path("path").asString().equals("/health"))
                 .extracting(
-                    line -> line.path("log.level").asText(), line -> line.path("message").asText())
+                    line -> line.path("log.level").asString(), line -> line.path("message").asString())
                 .containsExactly(tuple("WARN", "Health check failed"));
         }
     }

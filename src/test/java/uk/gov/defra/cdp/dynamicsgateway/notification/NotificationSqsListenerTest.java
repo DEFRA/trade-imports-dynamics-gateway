@@ -25,10 +25,6 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.azure.messaging.servicebus.ServiceBusMessage;
 import com.azure.messaging.servicebus.ServiceBusSenderClient;
-import com.fasterxml.jackson.core.JsonParseException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.ArrayList;
@@ -46,6 +42,9 @@ import org.mockito.Mock;
 import org.mockito.invocation.InvocationOnMock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.messaging.Message;
+import tools.jackson.core.exc.StreamReadException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsNonRetryableException;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsRetryableException;
 import uk.gov.defra.cdp.dynamicsgateway.notification.outbox.OutboxEvent;
@@ -62,7 +61,7 @@ class NotificationSqsListenerTest {
 
     private NotificationSqsListener listener;
     private MeterRegistry meterRegistry;
-    private ObjectMapper objectMapper;
+    private JsonMapper jsonMapper;
     private PimsPayloadMapper pimsPayloadMapper;
 
     private static final List<String> SCHEMA_VERSIONS = List.of("0.1.0", "0.2.0", "0.3.0", "0.4.0");
@@ -83,15 +82,15 @@ class NotificationSqsListenerTest {
     @BeforeEach
     void setUp() {
         meterRegistry = new SimpleMeterRegistry();
-        objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
-        pimsPayloadMapper = PimsPayloadMappers.real(objectMapper);
+        jsonMapper = PimsPayloadMappers.jsonMapperRefusingUnknownFields();
+        pimsPayloadMapper = PimsPayloadMappers.real(jsonMapper);
         listener = listenerOver(pimsPayloadMapper);
         recordWhatServiceBusReceives();
     }
 
     private NotificationSqsListener listenerOver(PimsPayloadMapper mapper) {
         return new NotificationSqsListener(
-            QueueMessageSenders.over(senderClient), objectMapper, mapper, meterRegistry);
+            QueueMessageSenders.over(senderClient), jsonMapper, mapper, meterRegistry);
     }
 
     private void recordWhatServiceBusReceives() {
@@ -252,9 +251,9 @@ class NotificationSqsListenerTest {
 
         JsonNode discardLine = discardLineFor(thrown);
 
-        assertThat(discardLine.path("error.type").asText()).isEqualTo(SqsNonRetryableException.class.getName());
-        assertThat(discardLine.path("error.message").asText()).isEqualTo("Message body is not valid JSON");
-        assertLogsStandInAsCauseFor(discardLine, JsonParseException.class);
+        assertThat(discardLine.path("error.type").asString()).isEqualTo(SqsNonRetryableException.class.getName());
+        assertThat(discardLine.path("error.message").asString()).isEqualTo("Message body is not valid JSON");
+        assertLogsStandInAsCauseFor(discardLine, StreamReadException.class);
         assertThat(discardLine.toString()).doesNotContain("Alice").doesNotContain("High Street");
     }
 
@@ -268,7 +267,7 @@ class NotificationSqsListenerTest {
 
         JsonNode discardLine = discardLineFor(thrown);
 
-        assertThat(discardLine.path("error.message").asText()).isEqualTo("Failed to map body to OutboxEvent");
+        assertThat(discardLine.path("error.message").asString()).isEqualTo("Failed to map body to OutboxEvent");
         assertThat(discardLine.toString()).doesNotContain("Alice");
     }
 
@@ -406,6 +405,20 @@ class NotificationSqsListenerTest {
         assertForwardedAndFailed(List.of(), List.of());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"name\":\"NotificationSubmitted\"}", "[\"NotificationSubmitted\"]"})
+    void receive_shouldDropEventWithOneDropLine_whenEventTypeIsNotText(String eventType) {
+        String body = "{\"aggregateId\":\"" + AGGREGATE_ID + "\",\"eventType\":" + eventType + "}";
+
+        List<ILoggingEvent> lines = loggedBy(NotificationSqsListener.class,
+            () -> listener.receive(body, AGGREGATE_ID, DEDUP_ID, RECEIVE_COUNT, CORRELATION_ID, SQS_MESSAGE_ID));
+
+        String dropMessage = "Dropping non-external event type";
+        assertOneLine(eventsWithMessage(lines, dropMessage), Level.INFO, dropMessage);
+        assertThat(sentToServiceBus).isEmpty();
+        assertForwardedAndFailed(List.of(), List.of());
+    }
+
     @Test
     void receive_shouldLogTheDropLineWithTheBareReferenceAndTheEventTypeInTenantMessage() {
         String body = "{\"aggregateId\":\"" + AGGREGATE_ID
@@ -489,7 +502,7 @@ class NotificationSqsListenerTest {
 
     private String pimsV1(String rawBody) {
         try {
-            return pimsPayloadMapper.mapToV1(pimsPayloadMapper.parse(objectMapper.readTree(rawBody)));
+            return pimsPayloadMapper.mapToV1(pimsPayloadMapper.parse(jsonMapper.readTree(rawBody)));
         } catch (Exception e) {
             throw new RuntimeException("Failed to compute expected v0.1.0 PIMS payload for: " + rawBody,
                 e);
@@ -498,7 +511,7 @@ class NotificationSqsListenerTest {
 
     private String pims(String rawBody, Function<OutboxEvent, String> mapToPayload) {
         try {
-            return mapToPayload.apply(pimsPayloadMapper.parse(objectMapper.readTree(rawBody)));
+            return mapToPayload.apply(pimsPayloadMapper.parse(jsonMapper.readTree(rawBody)));
         } catch (Exception e) {
             throw new RuntimeException("Failed to compute expected PIMS payload for: " + rawBody, e);
         }

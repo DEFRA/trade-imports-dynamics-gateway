@@ -2,10 +2,10 @@ package uk.gov.defra.cdp.dynamicsgateway.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import uk.gov.defra.cdp.dynamicsgateway.notification.outbox.gbnag.CodedValue;
 import uk.gov.defra.cdp.dynamicsgateway.notification.outbox.gbnag.ConsignmentItem;
 import uk.gov.defra.cdp.dynamicsgateway.notification.outbox.gbnag.DefinedContact;
@@ -121,12 +121,12 @@ class PimsConsignmentMapperV2Test {
             List.of(subDivision("ES-CN", COUNTRY_SUBDIVISIONS, "106")), null);
         var sc = emptyConsignment(null, origin, null);
 
-        var json = new ObjectMapper().valueToTree(mapper.mapSpecifiedConsignment(sc));
+        var json = JsonMapper.builder().build().valueToTree(mapper.mapSpecifiedConsignment(sc));
 
         JsonNode node = json.path("originCountry").path("subordinateTradeCountrySubDivision");
         assertThat(node.isObject()).isTrue();
         assertThat(node.isArray()).isFalse();
-        assertThat(node.path("identifier").asText()).isEqualTo("ES-CN");
+        assertThat(node.path("identifier").asString()).isEqualTo("ES-CN");
     }
 
     @Test
@@ -144,7 +144,7 @@ class PimsConsignmentMapperV2Test {
             List.of(subDivision("ES-CN", COUNTRY_SUBDIVISIONS, "106")), "ES-12345");
         var sc = emptyConsignment(null, origin, null);
 
-        var json = new ObjectMapper().valueToTree(mapper.mapSpecifiedConsignment(sc));
+        var json = JsonMapper.builder().build().valueToTree(mapper.mapSpecifiedConsignment(sc));
 
         assertThat(json.path("originCountry").has("regionOfOriginCode")).isFalse();
     }

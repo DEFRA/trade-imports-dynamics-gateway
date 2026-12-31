@@ -6,7 +6,6 @@ import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.DLQ_URL;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
@@ -17,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
+import tools.jackson.databind.json.JsonMapper;
 import uk.gov.defra.cdp.dynamicsgateway.configuration.NotificationSqsConfig;
 import uk.gov.defra.cdp.dynamicsgateway.notification.DlqService;
 import uk.gov.defra.cdp.dynamicsgateway.notification.NotificationQueueService;
@@ -36,7 +36,7 @@ class QueueDepthMetricsTest {
     new QueueDepthMetrics(
         registry,
         new NotificationQueueService(sqsAsyncClient, config),
-        new DlqService(sqsAsyncClient, config, new ObjectMapper()));
+        new DlqService(sqsAsyncClient, config, JsonMapper.builder().build()));
 
     List<ILoggingEvent> lines =
         loggedBy(

@@ -3,26 +3,25 @@ package uk.gov.defra.cdp.dynamicsgateway.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsNonRetryableException;
 import uk.gov.defra.cdp.dynamicsgateway.notification.outbox.OutboxEvent;
 
 class PimsPayloadMapperTest {
 
     private PimsPayloadMapper mapper;
-    private ObjectMapper objectMapper;
+    private JsonMapper objectMapper;
 
     @BeforeEach
     void setUp() {
-        objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+        objectMapper = PimsPayloadMappers.jsonMapperRefusingUnknownFields();
         mapper = PimsPayloadMappers.real(objectMapper);
     }
 
@@ -55,10 +54,10 @@ class PimsPayloadMapperTest {
         String result = mapper.mapToV1(event);
 
         JsonNode pimsNode = objectMapper.readTree(result);
-        assertThat(pimsNode.path("eventId").asText()).isEqualTo("evt-1");
-        assertThat(pimsNode.path("aggregateId").asText()).isEqualTo("Imports.Notification.GBN-AG.GBN-AG-26-001");
+        assertThat(pimsNode.path("eventId").asString()).isEqualTo("evt-1");
+        assertThat(pimsNode.path("aggregateId").asString()).isEqualTo("Imports.Notification.GBN-AG.GBN-AG-26-001");
         assertThat(pimsNode.path("aggregateVersion").asLong()).isEqualTo(1L);
-        assertThat(pimsNode.path("eventType").asText())
+        assertThat(pimsNode.path("eventType").asString())
             .isEqualTo("uk.gov.defra.imports.notification.NotificationSubmitted");
         assertThat(pimsNode.has("data")).isFalse();
         assertThat(pimsNode.has("actor")).isFalse();
@@ -149,10 +148,10 @@ class PimsPayloadMapperTest {
         assertThat(objectMapper.readTree(result).path("data").path("exchangedDocument").has("referenceDocument"))
             .isFalse();
         JsonNode consignment = objectMapper.readTree(result).path("data").path("specifiedConsignment");
-        assertThat(consignment.path("consignorParty").path("name").asText()).isEqualTo("Ferme Rosales");
-        assertThat(consignment.path("carrier").path("identifier").asText()).isEqualTo("UK/TRANS/T1/00012345");
-        assertThat(consignment.path("originCountry").path("code").path("value").asText()).isEqualTo("ES");
-        assertThat(consignment.path("unloadingBaseportLocation").path("identifier").asText()).isEqualTo("GBDVR");
+        assertThat(consignment.path("consignorParty").path("name").asString()).isEqualTo("Ferme Rosales");
+        assertThat(consignment.path("carrier").path("identifier").asString()).isEqualTo("UK/TRANS/T1/00012345");
+        assertThat(consignment.path("originCountry").path("code").path("value").asString()).isEqualTo("ES");
+        assertThat(consignment.path("unloadingBaseportLocation").path("identifier").asString()).isEqualTo("GBDVR");
         assertThat(consignment.has("finalDestinationLocation")).isFalse();
         assertThat(consignment.has("transitTradeCountry")).isFalse();
 
@@ -164,12 +163,12 @@ class PimsPayloadMapperTest {
         assertThat(lines.get(0).path("applicableClassification").isObject()).isTrue();
         JsonNode cows = lines.get(0).path("individualTradeProductInstance");
         assertThat(cows).hasSize(2);
-        assertThat(cows.get(0).path("identifier").get(0).path("content").asText()).isEqualTo("UK01234567890");
-        assertThat(cows.get(1).path("identifier").get(0).path("content").asText()).isEqualTo("UK01234567891");
+        assertThat(cows.get(0).path("identifier").get(0).path("content").asString()).isEqualTo("UK01234567890");
+        assertThat(cows.get(1).path("identifier").get(0).path("content").asString()).isEqualTo("UK01234567891");
         assertThat(lines.get(1).path("individualTradeProductInstance").get(0).has("permanentLocation")).isFalse();
         JsonNode dogIdentifiers = lines.get(1).path("individualTradeProductInstance").get(0).path("identifier");
-        assertThat(dogIdentifiers.get(2).path("typeCode").asText()).isEqualTo("TATTOO");
-        assertThat(dogIdentifiers.get(2).path("content").asText()).isEqualTo("TT-4471");
+        assertThat(dogIdentifiers.get(2).path("typeCode").asString()).isEqualTo("TATTOO");
+        assertThat(dogIdentifiers.get(2).path("content").asString()).isEqualTo("TT-4471");
     }
 
     @Test
@@ -204,13 +203,13 @@ class PimsPayloadMapperTest {
 
         JsonNode exchangedDocument = result.path("data").path("exchangedDocument");
         assertThat(exchangedDocument.has("issuer")).isFalse();
-        assertThat(exchangedDocument.path("referenceDocument").findValuesAsText("urlId"))
+        assertThat(exchangedDocument.path("referenceDocument").findValuesAsString("urlId"))
             .containsOnly("https://refdata.tbc.defra.gov.uk/gbn-ag-document-types")
             .hasSize(2);
         assertThat(exchangedDocument.path("firstSignatoryAuthentication").path("includedClause")
-            .findValuesAsText("content")).containsExactly("INTERNAL_MARKET", "BREEDING", "FURTHER_KEEPING");
+            .findValuesAsString("content")).containsExactly("INTERNAL_MARKET", "BREEDING", "FURTHER_KEEPING");
         assertThat(result.path("data").path("specifiedConsignment").path("originCountry")
-            .path("regionOfOriginCode").asText()).isEqualTo("ES-12345");
+            .path("regionOfOriginCode").asString()).isEqualTo("ES-12345");
     }
 
     @Test
@@ -221,7 +220,7 @@ class PimsPayloadMapperTest {
         for (SchemaVersion version : everyVersion()) {
             JsonNode exchangedDocument = objectMapper.readTree(version.mapToPayload().apply(event))
                 .path("data").path("exchangedDocument");
-            assertThat(exchangedDocument.path("identifier").asText()).as(version.name())
+            assertThat(exchangedDocument.path("identifier").asString()).as(version.name())
                 .isEqualTo("GBN-AG-26-7K8M2P");
             assertThat(exchangedDocument.has("issuer")).as(version.name()).isFalse();
         }
@@ -249,33 +248,33 @@ class PimsPayloadMapperTest {
         JsonNode referenceDocuments = objectMapper.readTree(result).path("data").path("exchangedDocument")
             .path("referenceDocument");
         assertThat(referenceDocuments).hasSize(2);
-        assertThat(referenceDocuments.get(0).path("typeCode").asText()).isEqualTo("856");
-        assertThat(referenceDocuments.get(0).path("identifier").asText()).isEqualTo("ITAHC-2026-0001");
-        assertThat(referenceDocuments.get(0).path("issueDateTime").asText()).isEqualTo("2026-05-01");
+        assertThat(referenceDocuments.get(0).path("typeCode").asString()).isEqualTo("856");
+        assertThat(referenceDocuments.get(0).path("identifier").asString()).isEqualTo("ITAHC-2026-0001");
+        assertThat(referenceDocuments.get(0).path("issueDateTime").asString()).isEqualTo("2026-05-01");
         assertThat(referenceDocuments.get(0).has("urlId")).isFalse();
-        assertThat(referenceDocuments.get(1).path("typeCode").asText()).isEqualTo("GBN1");
+        assertThat(referenceDocuments.get(1).path("typeCode").asString()).isEqualTo("GBN1");
         JsonNode consignment = objectMapper.readTree(result).path("data").path("specifiedConsignment");
-        assertThat(consignment.path("finalDestinationLocation").path("identifier").asText()).isEqualTo("123456789");
+        assertThat(consignment.path("finalDestinationLocation").path("identifier").asString()).isEqualTo("123456789");
         assertThat(consignment.path("originCountry").path("subordinateTradeCountrySubDivision")
-            .path("identifier").asText()).isEqualTo("ES-CN");
+            .path("identifier").asString()).isEqualTo("ES-CN");
         assertThat(consignment.path("originCountry").has("regionOfOriginCode")).isFalse();
         assertThat(consignment.path("transitTradeCountry")).hasSize(2);
-        assertThat(consignment.path("transitTradeCountry").get(0).path("code").path("value").asText())
+        assertThat(consignment.path("transitTradeCountry").get(0).path("code").path("value").asString())
             .isEqualTo("BE");
         assertThat(consignment.path("mainCarriageLogisticsTransportMovement").get(0)
-            .path("transportContractRelatedReferencedDocument").get(0).path("identifier").asText())
+            .path("transportContractRelatedReferencedDocument").get(0).path("identifier").asString())
             .isEqualTo("CMR-2026-884721");
 
         JsonNode lines = consignment.path("includedConsignmentItem").get(0).path("includedTradeLineItem");
         assertThat(lines.get(0).path("applicableClassification").isArray()).isTrue();
-        assertThat(lines.get(0).path("description").get(0).asText()).isEqualTo("Cow");
-        assertThat(lines.get(0).path("scientificName").asText()).isEqualTo("Bos taurus");
-        assertThat(lines.get(0).path("commonName").asText()).isEqualTo("Cow");
+        assertThat(lines.get(0).path("description").get(0).asString()).isEqualTo("Cow");
+        assertThat(lines.get(0).path("scientificName").asString()).isEqualTo("Bos taurus");
+        assertThat(lines.get(0).path("commonName").asString()).isEqualTo("Cow");
 
         JsonNode dogPermanentLocation = lines.get(1).path("individualTradeProductInstance").get(0)
             .path("permanentLocation");
-        assertThat(dogPermanentLocation.path("name").asText()).isEqualTo("Brighton home");
-        assertThat(dogPermanentLocation.path("postalAddress").path("cityName").asText()).isEqualTo("Brighton");
+        assertThat(dogPermanentLocation.path("name").asString()).isEqualTo("Brighton home");
+        assertThat(dogPermanentLocation.path("postalAddress").path("cityName").asString()).isEqualTo("Brighton");
     }
 
     @Test
@@ -333,16 +332,16 @@ class PimsPayloadMapperTest {
         for (JsonNode metadata : List.of(v1Metadata, v2Metadata, v3Metadata, v4Metadata)) {
             assertThat(metadata.properties()).extracting(Map.Entry::getKey)
                 .containsExactlyInAnyOrder("correlationId", "schemaVersion", "schemaUri");
-            assertThat(metadata.path("correlationId").asText()).isEqualTo("cid-1");
+            assertThat(metadata.path("correlationId").asString()).isEqualTo("cid-1");
         }
-        assertThat(v1Metadata.path("schemaUri").asText()).endsWith("gbn-ag-pims-v0.1.0.schema.json");
-        assertThat(v2Metadata.path("schemaUri").asText()).endsWith("gbn-ag-pims-v0.2.0.schema.json");
-        assertThat(v3Metadata.path("schemaUri").asText()).endsWith("gbn-ag-pims-v0.3.0.schema.json");
-        assertThat(v4Metadata.path("schemaUri").asText()).endsWith("gbn-ag-pims-v0.4.0.schema.json");
-        assertThat(v1Metadata.path("schemaVersion").asText()).isEqualTo("0.1.0");
-        assertThat(v2Metadata.path("schemaVersion").asText()).isEqualTo("0.2.0");
-        assertThat(v3Metadata.path("schemaVersion").asText()).isEqualTo("0.3.0");
-        assertThat(v4Metadata.path("schemaVersion").asText()).isEqualTo("0.4.0");
+        assertThat(v1Metadata.path("schemaUri").asString()).endsWith("gbn-ag-pims-v0.1.0.schema.json");
+        assertThat(v2Metadata.path("schemaUri").asString()).endsWith("gbn-ag-pims-v0.2.0.schema.json");
+        assertThat(v3Metadata.path("schemaUri").asString()).endsWith("gbn-ag-pims-v0.3.0.schema.json");
+        assertThat(v4Metadata.path("schemaUri").asString()).endsWith("gbn-ag-pims-v0.4.0.schema.json");
+        assertThat(v1Metadata.path("schemaVersion").asString()).isEqualTo("0.1.0");
+        assertThat(v2Metadata.path("schemaVersion").asString()).isEqualTo("0.2.0");
+        assertThat(v3Metadata.path("schemaVersion").asString()).isEqualTo("0.3.0");
+        assertThat(v4Metadata.path("schemaVersion").asString()).isEqualTo("0.4.0");
     }
 
     @Test
@@ -367,7 +366,7 @@ class PimsPayloadMapperTest {
 
         JsonNode line = objectMapper.readTree(result).path("data").path("specifiedConsignment")
             .path("includedConsignmentItem").get(0).path("includedTradeLineItem").get(0);
-        assertThat(line.path("commonName").asText()).isEqualTo("Cow");
+        assertThat(line.path("commonName").asString()).isEqualTo("Cow");
         assertThat(line.has("applicableClassification")).isFalse();
     }
 

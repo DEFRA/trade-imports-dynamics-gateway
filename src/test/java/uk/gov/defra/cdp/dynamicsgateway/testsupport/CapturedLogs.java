@@ -8,21 +8,19 @@ import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.IThrowableProxy;
 import ch.qos.logback.core.read.ListAppender;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.slf4j.LoggerFactory;
 import org.slf4j.event.KeyValuePair;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import uk.gov.defra.cdp.dynamicsgateway.logging.EcsEventEncoder;
 import uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput;
 
 public final class CapturedLogs {
 
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private CapturedLogs() {}
 
@@ -123,13 +121,13 @@ public final class CapturedLogs {
     assertCause(event, ExceptionWithoutInput.class, message);
     assertThat(event.getThrowableProxy().getCause()).isNull();
     JsonNode written = asWrittenByEcsEncoder(event);
-    assertThat(written.path("error.type").asText()).isEqualTo(original.getName());
-    assertThat(written.path("error.message").asText()).isEqualTo(message);
+    assertThat(written.path("error.type").asString()).isEqualTo(original.getName());
+    assertThat(written.path("error.message").asString()).isEqualTo(message);
   }
 
   public static void assertLogsStandInAsCauseFor(
       JsonNode writtenLine, Class<? extends Throwable> original) {
-    assertThat(writtenLine.path("error.stack_trace").asText())
+    assertThat(writtenLine.path("error.stack_trace").asString())
         .contains("Caused by: " + original.getName() + ": " + standInMessageFor(original));
   }
 
@@ -164,10 +162,6 @@ public final class CapturedLogs {
   }
 
   public static JsonNode encodedBy(EcsEventEncoder encoder, ILoggingEvent event) {
-    try {
-      return JSON.readTree(encoder.encode(event));
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
+    return JSON.readTree(encoder.encode(event));
   }
 }

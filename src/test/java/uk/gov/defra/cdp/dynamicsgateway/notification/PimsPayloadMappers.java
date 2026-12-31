@@ -1,15 +1,23 @@
 package uk.gov.defra.cdp.dynamicsgateway.notification;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 final class PimsPayloadMappers {
 
     private PimsPayloadMappers() {}
 
-    static PimsPayloadMapper real(ObjectMapper objectMapper) {
+    static JsonMapper jsonMapperRefusingUnknownFields() {
+        return JsonMapper.builder()
+            .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+            .build();
+    }
+
+    static PimsPayloadMapper real(JsonMapper jsonMapper) {
         PimsEnvelopeMapper envelopeMapper = new PimsEnvelopeMapper();
         return new PimsPayloadMapper(
-            objectMapper,
+            jsonMapper,
             eventMapperV1(envelopeMapper),
             eventMapperV2(envelopeMapper),
             eventMapperV3(envelopeMapper),
