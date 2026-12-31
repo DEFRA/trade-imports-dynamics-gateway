@@ -38,6 +38,10 @@ spring:
   threads:
     virtual:
       enabled: true
+  jackson:
+    use-jackson2-defaults: true
+    mapper:
+      detect-parameter-names: true
   lifecycle:
     timeout-per-shutdown-phase: 30s
   cloud:
