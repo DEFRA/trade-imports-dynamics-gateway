@@ -4,9 +4,6 @@ import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogField
 import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.SQS_MESSAGE_ID;
 import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.withNotification;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.awspring.cloud.sqs.annotation.SqsListener;
 import io.awspring.cloud.sqs.listener.SqsHeaders;
 import io.micrometer.core.annotation.Timed;
@@ -21,6 +18,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import uk.gov.defra.cdp.dynamicsgateway.events.QueueMessageSender;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsNonRetryableException;
 import uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput;
@@ -45,7 +45,7 @@ public class NotificationSqsListener {
     );
 
     private final QueueMessageSender queueMessageSender;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
     private final PimsPayloadMapper pimsPayloadMapper;
     private final SchemaStream requiredStream;
     private final List<SchemaStream> bestEffortStreams;
@@ -59,11 +59,11 @@ public class NotificationSqsListener {
 
     public NotificationSqsListener(
             QueueMessageSender queueMessageSender,
-            ObjectMapper objectMapper,
+            JsonMapper jsonMapper,
             PimsPayloadMapper pimsPayloadMapper,
             MeterRegistry meterRegistry) {
         this.queueMessageSender = queueMessageSender;
-        this.objectMapper = objectMapper;
+        this.jsonMapper = jsonMapper;
         this.pimsPayloadMapper = pimsPayloadMapper;
         this.requiredStream = schemaStream(meterRegistry, "0.1.0", pimsPayloadMapper::mapToV1, "");
         this.bestEffortStreams = List.of(
@@ -133,13 +133,13 @@ public class NotificationSqsListener {
 
         JsonNode parsedBody;
         try {
-            parsedBody = objectMapper.readTree(body);
-        } catch (JsonProcessingException e) {
+            parsedBody = jsonMapper.readTree(body);
+        } catch (JacksonException e) {
             throw new SqsNonRetryableException(
                 "Message body is not valid JSON", ExceptionWithoutInput.standingInFor(e));
         }
 
-        String eventType = parsedBody.path("eventType").asText();
+        String eventType = parsedBody.path("eventType").asString("");
         if (!EXTERNAL_EVENT_TYPES.contains(eventType)) {
             LogFields.withTenantMessage(
                     withNotification(log.atInfo(), aggregateId),

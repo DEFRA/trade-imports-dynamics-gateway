@@ -7,7 +7,6 @@ import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociQueues.queueArn;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.asyncClientBuilder;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.syncClient;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.floci.testcontainers.FlociContainer;
 import java.time.Duration;
 import java.util.Map;
@@ -24,6 +23,7 @@ import software.amazon.awssdk.services.sqs.model.PurgeQueueRequest;
 import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
 import software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest;
 import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
+import tools.jackson.databind.json.JsonMapper;
 import uk.gov.defra.cdp.dynamicsgateway.configuration.NotificationSqsConfig;
 import uk.gov.defra.cdp.dynamicsgateway.notification.DlqListResponse;
 import uk.gov.defra.cdp.dynamicsgateway.notification.DlqService;
@@ -57,7 +57,7 @@ class DlqServiceIT {
         FLOCI.start();
     }
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final JsonMapper jsonMapper = JsonMapper.builder().build();
     private DlqService dlqService;
 
     @BeforeAll
@@ -95,7 +95,7 @@ class DlqServiceIT {
         // placeholder satisfies @NotBlank; the real source queue is driven directly via seedDlqViaRedrive.
         NotificationSqsConfig config = new NotificationSqsConfig(
             "http://localhost/unused-source-queue", dlqUrl, dlqArn, 20, 10);
-        dlqService = new DlqService(asyncSqsClient, config, objectMapper);
+        dlqService = new DlqService(asyncSqsClient, config, jsonMapper);
     }
 
     @Test

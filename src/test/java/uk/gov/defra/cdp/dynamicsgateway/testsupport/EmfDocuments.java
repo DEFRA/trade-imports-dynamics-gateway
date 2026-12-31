@@ -1,19 +1,19 @@
 package uk.gov.defra.cdp.dynamicsgateway.testsupport;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.List;
+import tools.jackson.databind.JsonNode;
 
 public final class EmfDocuments {
 
   private EmfDocuments() {}
 
   public static String namespaceOf(JsonNode document) {
-    return directiveOf(document).path("Namespace").asText();
+    return directiveOf(document).path("Namespace").asString();
   }
 
   public static String unitOf(JsonNode document) {
-    return directiveOf(document).path("Metrics").get(0).path("Unit").asText();
+    return directiveOf(document).path("Metrics").get(0).path("Unit").asString();
   }
 
   public static List<List<String>> dimensionSetsOf(JsonNode document) {
@@ -23,7 +23,7 @@ public final class EmfDocuments {
         .forEach(
             dimensionSet -> {
               List<String> keys = new ArrayList<>();
-              dimensionSet.forEach(key -> keys.add(key.asText()));
+              dimensionSet.forEach(key -> keys.add(key.asString()));
               dimensionSets.add(keys);
             });
     return dimensionSets;

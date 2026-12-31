@@ -8,7 +8,6 @@ import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.EmfDocuments.unitOf;
 
 import ch.qos.logback.classic.Level;
-import com.fasterxml.jackson.databind.JsonNode;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.FunctionCounter;
@@ -28,6 +27,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import software.amazon.cloudwatchlogs.emf.exception.InvalidDimensionException;
+import tools.jackson.databind.JsonNode;
 
 class EmfMeterRegistryTest {
 
@@ -56,8 +56,8 @@ class EmfMeterRegistryTest {
     assertThat(dimensionSetsOf(document)).hasSize(1);
     assertThat(dimensionSetsOf(document).getFirst())
         .containsExactlyInAnyOrder("dependency", "operation");
-    assertThat(document.path("dependency").asText()).isEqualTo("azure-service-bus");
-    assertThat(document.path("operation").asText()).isEqualTo("send-message");
+    assertThat(document.path("dependency").asString()).isEqualTo("azure-service-bus");
+    assertThat(document.path("operation").asString()).isEqualTo("send-message");
     assertThat(valuesOf(document, "external.call.duration")).containsExactly(2.0, 5.0);
   }
 

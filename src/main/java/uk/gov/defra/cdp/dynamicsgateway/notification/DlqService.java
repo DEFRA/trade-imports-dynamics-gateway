@@ -2,8 +2,6 @@ package uk.gov.defra.cdp.dynamicsgateway.notification;
 
 import static uk.gov.defra.cdp.dynamicsgateway.notification.NotificationLogFields.withNotification;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.annotation.Timed;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +13,8 @@ import software.amazon.awssdk.services.sqs.model.ChangeMessageVisibilityBatchReq
 import software.amazon.awssdk.services.sqs.model.Message;
 import software.amazon.awssdk.services.sqs.model.MessageSystemAttributeName;
 import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import uk.gov.defra.cdp.dynamicsgateway.configuration.NotificationSqsConfig;
 import uk.gov.defra.cdp.dynamicsgateway.logging.ExceptionWithoutInput;
 import uk.gov.defra.cdp.dynamicsgateway.logging.LogFields;
@@ -35,7 +35,7 @@ public class DlqService {
 
     private final SqsAsyncClient sqsAsyncClient;
     private final NotificationSqsConfig sqsConfig;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
 
     /**
      * Returns up to {@code limit} messages from the front of the DLQ and the queue's approximate
@@ -137,8 +137,8 @@ public class DlqService {
         String deduplicationId =
             message.attributes().get(MessageSystemAttributeName.MESSAGE_DEDUPLICATION_ID);
         try {
-            return EventEnvelope.eventId(objectMapper, message.body()).orElse(deduplicationId);
-        } catch (JsonProcessingException e) {
+            return EventEnvelope.eventId(jsonMapper, message.body()).orElse(deduplicationId);
+        } catch (JacksonException e) {
             LogFields.withTenantMessage(
                     withNotification(
                         log.atWarn(),

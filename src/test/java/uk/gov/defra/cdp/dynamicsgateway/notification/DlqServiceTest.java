@@ -22,8 +22,6 @@ import static uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs.GROUP_ID;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import com.fasterxml.jackson.core.JsonParseException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -39,6 +37,8 @@ import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.model.Message;
 import software.amazon.awssdk.services.sqs.model.PurgeQueueInProgressException;
 import software.amazon.awssdk.services.sqs.model.SqsException;
+import tools.jackson.core.exc.StreamReadException;
+import tools.jackson.databind.json.JsonMapper;
 import uk.gov.defra.cdp.dynamicsgateway.testsupport.DlqSqsStubs;
 
 @ExtendWith(MockitoExtension.class)
@@ -49,7 +49,7 @@ class DlqServiceTest {
     @Mock
     private SqsAsyncClient sqsAsyncClient;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
     private DlqSqsStubs sqs;
 
@@ -59,7 +59,7 @@ class DlqServiceTest {
     }
 
     private DlqService service(String dlqUrl) {
-        return new DlqService(sqsAsyncClient, DlqSqsStubs.sqsConfig(dlqUrl), objectMapper);
+        return new DlqService(sqsAsyncClient, DlqSqsStubs.sqsConfig(dlqUrl), jsonMapper);
     }
 
     private void givenTwoMessagesOnDlq(String approximateCount) {
@@ -140,7 +140,7 @@ class DlqServiceTest {
                 Map.of(
                     "event.reference", DEFAULT_REFERENCE,
                     "tenant.message", "deduplicationId dedup-7"));
-        assertLogsStandInFor(line, JsonParseException.class);
+        assertLogsStandInFor(line, StreamReadException.class);
         assertThat(asWrittenByEcsEncoder(line).toString())
             .doesNotContain("Alice")
             .doesNotContain("Example")

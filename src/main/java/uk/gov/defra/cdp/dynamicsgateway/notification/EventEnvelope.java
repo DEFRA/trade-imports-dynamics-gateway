@@ -1,21 +1,21 @@
 package uk.gov.defra.cdp.dynamicsgateway.notification;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Optional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 final class EventEnvelope {
 
     private EventEnvelope() {
     }
 
-    static Optional<String> eventId(ObjectMapper objectMapper, String body)
-            throws JsonProcessingException {
+    static Optional<String> eventId(JsonMapper jsonMapper, String body)
+            throws JacksonException {
         if (body == null || body.isBlank()) {
             return Optional.empty();
         }
-        return eventId(objectMapper.readTree(body));
+        return eventId(jsonMapper.readTree(body));
     }
 
     static Optional<String> eventId(JsonNode body) {
@@ -23,8 +23,8 @@ final class EventEnvelope {
             return Optional.empty();
         }
         JsonNode eventId = body.path("eventId");
-        if (eventId.isTextual() && !eventId.asText().isBlank()) {
-            return Optional.of(eventId.asText());
+        if (eventId.isString() && !eventId.asString().isBlank()) {
+            return Optional.of(eventId.asString());
         }
         return Optional.empty();
     }

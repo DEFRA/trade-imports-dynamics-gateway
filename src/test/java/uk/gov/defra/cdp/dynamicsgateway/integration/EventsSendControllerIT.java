@@ -12,7 +12,6 @@ import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ExternalCallMeters.fa
 import com.azure.messaging.servicebus.ServiceBusMessage;
 import com.azure.messaging.servicebus.ServiceBusReceivedMessage;
 import com.azure.messaging.servicebus.ServiceBusSenderClient;
-import com.fasterxml.jackson.databind.JsonNode;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.util.stream.Stream;
@@ -23,13 +22,14 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import tools.jackson.databind.JsonNode;
 import uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedConsole;
 
 class EventsSendControllerIT extends IntegrationBase {
@@ -87,7 +87,7 @@ class EventsSendControllerIT extends IntegrationBase {
         JsonNode received = console
             .firstJsonLineWithMessage("Received event for forwarding to Azure Service Bus")
             .orElseThrow(() -> new AssertionError("No console line for the received event"));
-        assertThat(received.path("event").path("reference").asText())
+        assertThat(received.path("event").path("reference").asString())
             .isEqualTo("GBN-AG-26-EVENTS-SEND-IT");
         assertThat(received.has("event.reference")).isFalse();
         assertPostedEventRequestFieldsNested(received, "trace-of-the-received-line");

@@ -10,15 +10,15 @@ import com.azure.messaging.servicebus.ServiceBusReceivedMessage;
 import com.azure.messaging.servicebus.ServiceBusReceiverClient;
 import com.azure.messaging.servicebus.ServiceBusSessionReceiverClient;
 import com.azure.messaging.servicebus.models.ServiceBusReceiveMode;
-import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -31,12 +31,14 @@ import org.testcontainers.containers.Network;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.mssqlserver.MSSQLServerContainer;
 import org.testcontainers.utility.MountableFile;
+import tools.jackson.databind.JsonNode;
 import uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedConsole;
 import uk.gov.defra.cdp.dynamicsgateway.testsupport.ContainerImages;
 
 @Slf4j
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("integration-test")
+@AutoConfigureTestRestTemplate
 public abstract class IntegrationBase {
 
     static final String QUEUE_NAME = "test-queue";
@@ -91,9 +93,9 @@ public abstract class IntegrationBase {
     }
 
     static void assertPostedEventRequestFieldsNested(JsonNode line, String traceId) {
-        assertThat(line.path("trace").path("id").asText()).isEqualTo(traceId);
-        assertThat(line.path("http").path("request").path("method").asText()).isEqualTo("POST");
-        assertThat(line.path("url").path("path").asText()).isEqualTo("/events");
+        assertThat(line.path("trace").path("id").asString()).isEqualTo(traceId);
+        assertThat(line.path("http").path("request").path("method").asString()).isEqualTo("POST");
+        assertThat(line.path("url").path("path").asString()).isEqualTo("/events");
         assertThat(line.has("trace.id")).isFalse();
         assertThat(line.has("http.request.method")).isFalse();
         assertThat(line.has("url.path")).isFalse();

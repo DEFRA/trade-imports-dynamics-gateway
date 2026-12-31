@@ -11,7 +11,6 @@ import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociQueues.createFif
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.asyncClientBuilder;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.FlociSqsClients.syncClient;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.floci.testcontainers.FlociContainer;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -22,6 +21,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.SqsClient;
+import tools.jackson.databind.json.JsonMapper;
 import uk.gov.defra.cdp.dynamicsgateway.configuration.NotificationSqsConfig;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.Dependency;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.ExternalCallRecorder;
@@ -44,7 +44,7 @@ class SqsMetricsIT {
 
     private static final MeterRegistry METER_REGISTRY = new SimpleMeterRegistry();
     private static final LastCallOutcomes LAST_CALL_OUTCOMES = new LastCallOutcomes();
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
 
     private static SqsAsyncClient asyncSqsClient;
     private static String listedDlqUrl;
@@ -140,7 +140,7 @@ class SqsMetricsIT {
         return new DlqService(
             asyncSqsClient,
             new NotificationSqsConfig("http://localhost/unused-source-queue", dlqUrl, UNUSED_DLQ_ARN, 20, 10),
-            OBJECT_MAPPER);
+            JSON_MAPPER);
     }
 
     private static void sendTo(String queueUrl, String body, String dedupId) {

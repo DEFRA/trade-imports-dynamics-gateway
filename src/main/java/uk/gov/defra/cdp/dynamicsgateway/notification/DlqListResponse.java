@@ -1,8 +1,8 @@
 package uk.gov.defra.cdp.dynamicsgateway.notification;
 
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import java.util.List;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
 
 /**
  * Response for a DLQ list request. Serialised snake_case per the REST API guidelines; the top-level

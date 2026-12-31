@@ -1,21 +1,19 @@
 package uk.gov.defra.cdp.dynamicsgateway.testsupport;
 
 import ch.qos.logback.classic.Level;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 public final class CapturedConsole implements AutoCloseable {
 
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private final ByteArrayOutputStream captured = new ByteArrayOutputStream();
   private final PrintStream originalOut = System.out;
@@ -53,7 +51,7 @@ public final class CapturedConsole implements AutoCloseable {
   }
 
   public Optional<JsonNode> firstJsonLineWithMessage(String message) {
-    return firstJsonLine(line -> line.path("message").asText().equals(message));
+    return firstJsonLine(line -> line.path("message").asString().equals(message));
   }
 
   private String completeLinesWritten() {
@@ -67,10 +65,6 @@ public final class CapturedConsole implements AutoCloseable {
   }
 
   private static JsonNode parsed(String line) {
-    try {
-      return JSON.readTree(line);
-    } catch (JsonProcessingException e) {
-      throw new UncheckedIOException(e);
-    }
+    return JSON.readTree(line);
   }
 }

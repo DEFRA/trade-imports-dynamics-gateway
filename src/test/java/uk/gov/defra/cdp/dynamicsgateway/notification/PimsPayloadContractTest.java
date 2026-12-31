@@ -1,6 +1,5 @@
 package uk.gov.defra.cdp.dynamicsgateway.notification;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,13 +8,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.json.JsonTest;
 import org.springframework.test.json.JsonAssert;
 import org.springframework.test.json.JsonCompareMode;
+import tools.jackson.databind.json.JsonMapper;
 import uk.gov.defra.cdp.dynamicsgateway.notification.outbox.OutboxEvent;
 
 @JsonTest
 class PimsPayloadContractTest {
 
     @Autowired
-    private ObjectMapper bootObjectMapper;
+    private JsonMapper bootObjectMapper;
 
     private PimsPayloadMapper mapper;
 

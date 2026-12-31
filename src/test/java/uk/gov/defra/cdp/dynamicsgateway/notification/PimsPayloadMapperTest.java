@@ -3,26 +3,25 @@ package uk.gov.defra.cdp.dynamicsgateway.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.SqsNonRetryableException;
 import uk.gov.defra.cdp.dynamicsgateway.notification.outbox.OutboxEvent;
 
 class PimsPayloadMapperTest {
 
     private PimsPayloadMapper mapper;
-    private ObjectMapper objectMapper;
+    private JsonMapper objectMapper;
 
     @BeforeEach
     void setUp() {
-        objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+        objectMapper = PimsPayloadMappers.jsonMapperRefusingUnknownFields();
         mapper = PimsPayloadMappers.real(objectMapper);
     }
 
@@ -204,11 +203,11 @@ class PimsPayloadMapperTest {
 
         JsonNode exchangedDocument = result.path("data").path("exchangedDocument");
         assertThat(exchangedDocument.has("issuer")).isFalse();
-        assertThat(exchangedDocument.path("referenceDocument").findValuesAsText("urlId"))
+        assertThat(exchangedDocument.path("referenceDocument").findValuesAsString("urlId"))
             .containsOnly("https://refdata.tbc.defra.gov.uk/gbn-ag-document-types")
             .hasSize(2);
         assertThat(exchangedDocument.path("firstSignatoryAuthentication").path("includedClause")
-            .findValuesAsText("content")).containsExactly("INTERNAL_MARKET", "BREEDING", "FURTHER_KEEPING");
+            .findValuesAsString("content")).containsExactly("INTERNAL_MARKET", "BREEDING", "FURTHER_KEEPING");
         assertThat(result.path("data").path("specifiedConsignment").path("originCountry")
             .path("regionOfOriginCode").asText()).isEqualTo("ES-12345");
     }

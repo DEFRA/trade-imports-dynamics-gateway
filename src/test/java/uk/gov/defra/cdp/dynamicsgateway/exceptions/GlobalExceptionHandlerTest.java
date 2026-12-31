@@ -10,7 +10,6 @@ import static uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs.loggedBy
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import com.fasterxml.jackson.core.JsonParseException;
 import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
 import java.util.List;
@@ -36,6 +35,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.services.sqs.model.PurgeQueueInProgressException;
 import software.amazon.awssdk.services.sqs.model.SqsException;
+import tools.jackson.core.exc.StreamReadException;
 
 class GlobalExceptionHandlerTest {
 
@@ -58,7 +58,7 @@ class GlobalExceptionHandlerTest {
         MDC.put("trace.id", "trace-abc");
         HttpMessageNotReadableException ex = new HttpMessageNotReadableException(
             "Invalid JSON",
-            new JsonParseException(null, "Unexpected character"),
+            new StreamReadException(null, "Unexpected character"),
             (HttpInputMessage) null
         );
 
@@ -82,7 +82,7 @@ class GlobalExceptionHandlerTest {
         // Given
         HttpMessageNotReadableException ex = new HttpMessageNotReadableException(
             "Invalid JSON",
-            new JsonParseException(null, "Unexpected character"),
+            new StreamReadException(null, "Unexpected character"),
             (HttpInputMessage) null
         );
 
@@ -100,7 +100,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void handleNoResource_shouldReturn404() {
         // Given
-        NoResourceFoundException ex = new NoResourceFoundException(HttpMethod.GET, "/actuator");
+        NoResourceFoundException ex = new NoResourceFoundException(HttpMethod.GET, "/actuator", "actuator");
 
         // When
         ResponseEntity<Void> response = handler.handleNoResource(ex);
@@ -296,7 +296,7 @@ class GlobalExceptionHandlerTest {
     void handleUnreadableBody_shouldLogOneWarnLineWhoseCauseIsTheStandInWithNoPartOfTheBody() {
         HttpMessageNotReadableException ex = new HttpMessageNotReadableException(
             "JSON parse error: Unrecognized token 'Alice': was expecting JSON",
-            new JsonParseException(null, "Unrecognized token 'Alice'"),
+            new StreamReadException(null, "Unrecognized token 'Alice'"),
             (HttpInputMessage) null
         );
 

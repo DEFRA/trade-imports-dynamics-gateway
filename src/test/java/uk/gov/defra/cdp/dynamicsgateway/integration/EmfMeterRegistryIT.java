@@ -9,12 +9,9 @@ import static uk.gov.defra.cdp.dynamicsgateway.testsupport.EmfDocuments.namespac
 
 import com.azure.messaging.servicebus.ServiceBusMessage;
 import com.azure.messaging.servicebus.ServiceBusSenderClient;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.composite.CompositeMeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -23,9 +20,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.Dependency;
 import uk.gov.defra.cdp.dynamicsgateway.metrics.EmfMeterRegistry;
 import uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedConsole;
@@ -40,7 +39,7 @@ import uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedConsole;
     })
 class EmfMeterRegistryIT extends IntegrationBase {
 
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final JsonMapper JSON = JsonMapper.builder().build();
 
   @Autowired private MeterRegistry meterRegistry;
   @Autowired private EmfMeterRegistry emfMeterRegistry;
@@ -125,10 +124,10 @@ class EmfMeterRegistryIT extends IntegrationBase {
     assertThat(emfMeterRegistry.find(name).meter()).isNull();
   }
 
-  private double countOf(String metricsPath) throws IOException {
+  private double countOf(String metricsPath) {
     JsonNode body = JSON.readTree(restTemplate.getForObject(metricsPath, String.class));
     for (JsonNode measurement : body.path("measurements")) {
-      if ("COUNT".equals(measurement.path("statistic").asText())) {
+      if ("COUNT".equals(measurement.path("statistic").asString())) {
         return measurement.path("value").asDouble();
       }
     }
@@ -142,6 +141,6 @@ class EmfMeterRegistryIT extends IntegrationBase {
                 && line.has("external.call.duration")
                 && Dependency.AZURE_SERVICE_BUS
                     .tagValue()
-                    .equals(line.path("dependency").asText()));
+                    .equals(line.path("dependency").asString()));
   }
 }
