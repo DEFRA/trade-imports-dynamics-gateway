@@ -7,7 +7,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -200,15 +199,6 @@ class PimsPayloadMapperTest {
     }
 
     @Test
-    void mapToV2_shouldProduceTheCommittedV020PayloadForTheBackendFixture() throws Exception {
-        String result = mapper.mapToV2(fixtureEvent());
-
-        try (InputStream in = getClass().getResourceAsStream("/gbn-ag/pims-v0.2.0-from-backend.json")) {
-            assertThat(objectMapper.readTree(result)).isEqualTo(objectMapper.readTree(in));
-        }
-    }
-
-    @Test
     void mapToV3_shouldSendNoIssuerAndSendDocumentTypeListUrlAndRegionOfOriginCode() throws Exception {
         JsonNode result = objectMapper.readTree(mapper.mapToV3(fixtureEvent()));
 
@@ -234,15 +224,6 @@ class PimsPayloadMapperTest {
             assertThat(exchangedDocument.path("identifier").asText()).as(version.name())
                 .isEqualTo("GBN-AG-26-7K8M2P");
             assertThat(exchangedDocument.has("issuer")).as(version.name()).isFalse();
-        }
-    }
-
-    @Test
-    void mapToV4_shouldProduceTheCommittedV040PayloadForTheBackendFixture() throws Exception {
-        String result = mapper.mapToV4(fixtureEvent());
-
-        try (InputStream in = getClass().getResourceAsStream("/gbn-ag/pims-v0.4.0-from-backend.json")) {
-            assertThat(objectMapper.readTree(result)).isEqualTo(objectMapper.readTree(in));
         }
     }
 
@@ -395,12 +376,10 @@ class PimsPayloadMapperTest {
     }
 
     private JsonNode fixtureJson() throws Exception {
-        return jsonResource("/gbn-ag/notification-submitted-from-backend.json");
+        return jsonResource(PimsFixtures.BACKEND_NOTIFICATION);
     }
 
     private JsonNode jsonResource(String path) throws Exception {
-        try (InputStream in = getClass().getResourceAsStream(path)) {
-            return objectMapper.readTree(in);
-        }
+        return objectMapper.readTree(PimsFixtures.read(path));
     }
 }

@@ -5,7 +5,7 @@
   "aggregateId" : "Imports.Notification.GBN-AG.GBN-AG-26-7K8M2P",
   "aggregateVersion" : 1,
   "eventType" : "uk.gov.defra.imports.notification.NotificationSubmitted",
-  "timestamp" : 1.7793585E9,
+  "timestamp" : "2026-05-21T10:15:00Z",
   "data" : {
     "$model" : "defra/certificate-internal/1",
     "$type" : "gbn-ag",
@@ -160,7 +160,7 @@
           "identifier" : "CMR-2026-884721"
         } ],
         "arrivalEvent" : [ {
-          "scheduledOccurrenceDateTime" : 1.7780256E9
+          "scheduledOccurrenceDateTime" : "2026-05-06T00:00:00Z"
         } ]
       } ],
       "transitTradeCountry" : [ {

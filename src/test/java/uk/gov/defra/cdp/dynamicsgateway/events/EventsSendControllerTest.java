@@ -6,7 +6,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static uk.gov.defra.cdp.dynamicsgateway.testsupport.ServiceBusFailures.transientSendFailure;
 
@@ -25,6 +25,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import uk.gov.defra.cdp.dynamicsgateway.exceptions.GlobalExceptionHandler;
 import uk.gov.defra.cdp.dynamicsgateway.testsupport.CapturedLogs;
@@ -93,77 +94,107 @@ class EventsSendControllerTest {
     }
 
     @Test
-    void post_returnsBadRequest_forMissingBody() throws Exception {
-        // When & Then
+    void post_returnsTheBadRequestProblemCarryingTheTraceId_forMissingBody() throws Exception {
         mockMvc.perform(post("/events")
-                .contentType(MediaType.APPLICATION_JSON))
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("x-cdp-request-id", "trace-400"))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.detail").exists())
-            .andExpect(jsonPath("$.type").value("/problems/bad-request"));
+            .andExpect(content().json("""
+                {
+                  "type": "/problems/bad-request",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "Request body is missing or not valid JSON",
+                  "instance": "/events",
+                  "traceId": "trace-400"
+                }
+                """, JsonCompareMode.STRICT));
 
         verifyNoInteractions(senderClient);
     }
 
     @Test
-    void post_returnsBadRequest_forMalformedJson() throws Exception {
-        // When & Then
+    void post_returnsTheBadRequestProblem_forMalformedJson() throws Exception {
         mockMvc.perform(post("/events")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{invalid json"))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.detail").exists())
-            .andExpect(jsonPath("$.type").value("/problems/bad-request"));
+            .andExpect(content().json(
+                badRequestProblem("Request body is missing or not valid JSON"), JsonCompareMode.STRICT));
 
         verifyNoInteractions(senderClient);
     }
 
     @Test
-    void post_returnsBadRequest_whenAggregateIdIsMissing() throws Exception {
-        // When & Then
+    void post_returnsTheBadRequestProblem_whenAggregateIdIsMissing() throws Exception {
         mockMvc.perform(post("/events")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"eventType\":\"NotificationSubmitted\"}"))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.detail").value("Request parameter is invalid"));
+            .andExpect(content().json(badRequestProblem("Request parameter is invalid"), JsonCompareMode.STRICT));
 
         verifyNoInteractions(senderClient);
     }
 
     @Test
-    void post_returnsBadRequest_whenAggregateIdIsBlank() throws Exception {
-        // When & Then
+    void post_returnsTheBadRequestProblem_whenAggregateIdIsBlank() throws Exception {
         mockMvc.perform(post("/events")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"aggregateId\":\"  \"}"))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.detail").value("Request parameter is invalid"));
+            .andExpect(content().json(badRequestProblem("Request parameter is invalid"), JsonCompareMode.STRICT));
 
         verifyNoInteractions(senderClient);
     }
 
     @Test
-    void post_returnsUnsupportedMediaType_forPlainText() throws Exception {
-        // When & Then
+    void post_returnsTheUnsupportedMediaTypeProblem_forPlainText() throws Exception {
         mockMvc.perform(post("/events")
                 .contentType(MediaType.TEXT_PLAIN)
                 .content("not json"))
-            .andExpect(status().isUnsupportedMediaType());
+            .andExpect(status().isUnsupportedMediaType())
+            .andExpect(content().json("""
+                {
+                  "type": "/problems/unsupported-media-type",
+                  "title": "Unsupported Media Type",
+                  "status": 415,
+                  "detail": "Content type is not supported",
+                  "instance": "/events"
+                }
+                """, JsonCompareMode.STRICT));
 
         verifyNoInteractions(senderClient);
     }
 
     @Test
-    void post_returnsBadGateway_whenServiceBusSendFails() throws Exception {
-        // Given
+    void post_returnsTheUpstreamErrorProblem_whenServiceBusSendFails() throws Exception {
         doThrow(transientSendFailure())
             .when(senderClient).sendMessage(any(ServiceBusMessage.class));
 
-        // When & Then
         mockMvc.perform(post("/events")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"aggregateId\":\"" + AGGREGATE_ID + "\"}"))
             .andExpect(status().isBadGateway())
-            .andExpect(jsonPath("$.detail").exists())
-            .andExpect(jsonPath("$.type").value("/problems/upstream-error"));
+            .andExpect(content().json("""
+                {
+                  "type": "/problems/upstream-error",
+                  "title": "Upstream Service Error",
+                  "status": 502,
+                  "detail": "Failed to forward event to Azure Service Bus",
+                  "instance": "/events"
+                }
+                """, JsonCompareMode.STRICT));
+    }
+
+    private static String badRequestProblem(String detail) {
+        return """
+            {
+              "type": "/problems/bad-request",
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "%s",
+              "instance": "/events"
+            }
+            """.formatted(detail);
     }
 }

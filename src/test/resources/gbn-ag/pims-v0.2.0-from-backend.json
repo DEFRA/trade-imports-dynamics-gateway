@@ -5,7 +5,7 @@
   "aggregateId": "Imports.Notification.GBN-AG.GBN-AG-26-7K8M2P",
   "aggregateVersion": 1,
   "eventType": "uk.gov.defra.imports.notification.NotificationSubmitted",
-  "timestamp": 1779358500.000000000,
+  "timestamp": "2026-05-21T10:15:00Z",
   "data": {
     "$model": "defra/certificate-internal/1",
     "$type": "gbn-ag",
@@ -179,7 +179,7 @@
           ],
           "arrivalEvent": [
             {
-              "scheduledOccurrenceDateTime": 1778025600.000000000
+              "scheduledOccurrenceDateTime": "2026-05-06T00:00:00Z"
             }
           ]
         }
